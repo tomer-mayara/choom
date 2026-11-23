@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import { join, resolve, sep } from 'node:path';
+import { WorkflowGuard } from './run-workflow.ts';
 
 // Maintenance for runs whose Stage 2 attempts each made a knip-input-<attempt>
 // folder. It adopts the source attempt's folder as the shared input and removes
@@ -12,6 +13,8 @@ const [sourceAttempt, ...retireAttempts] = process.argv.slice(2);
 if (sourceAttempt === undefined) throw new Error('Use stage-2-consolidate SOURCE_ATTEMPT [RETIRE_ATTEMPT...].');
 const work = realpathSync(process.env.CHOOM_WORK as string);
 const tools = realpathSync(process.env.CHOOM_TOOLS as string);
+// A pass run (CR-006) stops here, before this command reads other files of the run.
+new WorkflowGuard('stage-2-consolidate', 'stages').refuse(work);
 const { parse } = createRequire(join(tools, 'package.json'))('yaml');
 const run = parse(readFileSync(join(work, 'run.yaml'), 'utf8'));
 const record = run.artifacts?.[run.snapshot?.inventoryRef];

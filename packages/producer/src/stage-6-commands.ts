@@ -3,10 +3,10 @@ import { mkdirSync, realpathSync, renameSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual as same } from 'node:util';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { type Artifact, assert, type Fields, hash, json, object, oneOf, text } from './record-checks.ts';
 import { runLayout } from './run-layout.mjs';
 import { RunSummary } from './run-summary.ts';
+import { WorkflowGuard } from './run-workflow.ts';
 import { directory, ensureDirectory, file, fileNames, type OwnedFile, type OwnedFolder, present, removeOwned,
   removeOwnedDirectories, requireNames, saveNew, stillOwned, withLock } from './stage-6-files.ts';
 import { type CheckedInventory, draftNames, loadParsers, plainId, readRegistry, type SnapshotIdentity, type TrustedParsers,
@@ -97,7 +97,7 @@ const sourceFolder = (name: string): string => name.endsWith('.md') ? join(tools
 assert(self === join(sourceTools, commandsName) && realpathSync(self) === self, 'Use the Stage 6 helper in the trusted checkout.');
 const attempt = join(directory(join(work, 'evidence')), id);
 assert(CHOOM_STAGE6 === attempt, 'Set CHOOM_STAGE6 to the matching attempt directory.');
-refuseChangedProducerCode(work, tools);
+new WorkflowGuard('stage-6', 'stages').refuseAfterProducerCode(work, tools);
 const lockPath = join(work, '.stage-6-publish.lock');
 const environment = { CHOOM_WORK: work, CHOOM_TOOLS: tools, CHOOM_STAGE6_ID: id, CHOOM_STAGE6: attempt };
 const command = (): CommandRecord => ({ args: process.argv, cwd: process.cwd(), environment });

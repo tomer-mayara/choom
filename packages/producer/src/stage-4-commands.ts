@@ -9,9 +9,9 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import type * as Yaml from 'yaml';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { assert, type Fields, hash, object, text } from './record-checks.ts';
 import { checkPinnedRules, readRules } from './rule-lists.ts';
+import { WorkflowGuard } from './run-workflow.ts';
 import { graphProfile, type IndexedFile, type Picomatch, type ProfileFacts, safePath } from './stage-4-graph-profile.ts';
 import { stageFourRuleLists } from './stage-4-rule-lists.ts';
 
@@ -101,7 +101,7 @@ const sourceTool = (name: string): string => join(tools, ruleList(name)?.path ??
   join(name.endsWith('.md') ? 'docs/design/app-a' : 'packages/producer/src', name));
 const sourceSelf = sourceTool('stage-4-commands.ts');
 assert(self === sourceSelf, 'Use the Stage 4 helper in the trusted checkout.');
-refuseChangedProducerCode(work, tools);
+new WorkflowGuard('stage-4', 'stages').refuseAfterProducerCode(work, tools);
 const require = createRequire(join(tools, 'package.json'));
 function trustedModule(name: string): unknown {
   const path = require.resolve(name);

@@ -42,6 +42,12 @@ model RunManifest {
   formatVersion: 1;
   id: string;
   mode: "A";
+
+  // The workflow of the run (CR-006). Stage 1 `start` selects it from
+  // CHOOM_WORKFLOW. A pass run has `passes`. A run of the six stages has no
+  // field. A command of one workflow refuses a run of the other workflow.
+  workflow?: "passes";
+
   status: "in-progress" | "completed";
 
   // The project key and the frozen reference baseline that Stage 1 `start` selected.

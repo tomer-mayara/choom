@@ -4,9 +4,9 @@ import { isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { draftUpdate } from './draft-update.ts';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { assert, type Fields, hash, object, savedDocument, text } from './record-checks.ts';
 import { RunSummary } from './run-summary.ts';
+import { WorkflowGuard } from './run-workflow.ts';
 import { SavedAttemptFiles } from './saved-attempt-files.ts';
 import { StageThreeGaps } from './stage-3-gaps.ts';
 import { checkReview, utf8 } from './stage-3-review.ts';
@@ -119,7 +119,7 @@ function settings(): Settings {
   assert(!process.env.CHOOM_STAGE3 || process.env.CHOOM_STAGE3 === attempt, 'CHOOM_STAGE3 does not match the attempt.');
   assert(fileURLToPath(import.meta.url) === join(tools, 'packages/producer/src/stage-3-finish.ts'),
     'Use the Stage 3 finalizer in the trusted checkout.');
-  refuseChangedProducerCode(work, tools);
+  new WorkflowGuard('stage-3-finish', 'stages').refuseAfterProducerCode(work, tools);
   const require = createRequire(join(tools, 'package.json'));
   const yamlPath = require.resolve('yaml');
   assert(yamlPath.startsWith(join(tools, 'node_modules/yaml') + '/') && realpathSync(yamlPath) === yamlPath,

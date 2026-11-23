@@ -6,9 +6,9 @@ import { isDeepStrictEqual } from 'node:util';
 import type * as TsMorph from 'ts-morph';
 import type * as Yaml from 'yaml';
 import { appendCommandLog, cookbookPrompt } from './attempt-files.ts';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { assert, type Fields, hash, object, text } from './record-checks.ts';
 import { runLayout } from './run-layout.mjs';
+import { WorkflowGuard } from './run-workflow.ts';
 import { directory, read } from './stage-3-inputs.ts';
 import { checkpoint, digest, draftNames, readState, safe, type StageState } from './stage-5-inputs.ts';
 import { partsRecord } from './stage-5-parts.ts';
@@ -64,7 +64,7 @@ const attempt = join(directory(join(work, 'evidence')), id);
 assert(CHOOM_STAGE5 === attempt, 'Set CHOOM_STAGE5 to the matching attempt directory.');
 assert(self === sourceTool(helper) && realpathSync(self) === self,
   'Use the Stage 5 command helper in the trusted checkout.');
-refuseChangedProducerCode(work, tools);
+new WorkflowGuard('stage-5', 'stages').refuseAfterProducerCode(work, tools);
 
 const saved = (name: string): Buffer => {
   assert(safe(name), 'Invalid saved attempt path: ' + name);

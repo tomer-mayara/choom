@@ -48,6 +48,13 @@ Use a nonblank key of at most 4096 UTF-8 bytes. Stage 1 preserves its exact text
 The helper validates and freezes the reference bytes in the run. Without either
 input it creates a new key. Capture test inputs alongside production files.
 
+To select the workflow of the run, set `CHOOM_WORKFLOW` before start: `passes` for
+the [pass workflow](../../change-requests/CR-006-component-passes-and-leak-findings.md#the-pass-workflow),
+or `stages` for the six stages. Without this variable, the run uses the six stages.
+Start refuses a different value, and a command of one workflow refuses a run of the
+other workflow. The pass commands after Stage 1 do not exist yet. Until CR-006 adds
+them, select `passes` only for the work on that change request.
+
 Run one command at a time and stop on an error. The helper creates the folder;
 do not create it first. Keep the tool checkout unchanged for this run. It saves
 the producer code record `evidence/producer.json`, this cookbook as a record, tool

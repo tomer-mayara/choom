@@ -13,6 +13,7 @@ import { evidenceBase, type EvidenceTarget, type PointerMessages, resolveEvidenc
 import { SubjectChecker } from './record-subjects.ts';
 import { localRunExclusion, pathsOverlap, runLayout } from './run-layout.mjs';
 import { RunSummary } from './run-summary.ts';
+import { RunWorkflow } from './run-workflow.ts';
 import { defaultCaptureExclusions, readCaptureExclusions } from './stage-1-exclusions.ts';
 import { prepareRunProject, referencePath, referenceRef } from './stage-1-project.ts';
 import type { RunManifest, RunProgress, RunProject } from './generated/contracts.ts';
@@ -167,10 +168,13 @@ function startRun(): void {
     baselineId: process.env.CHOOM_BASELINE_ID };
   for (const [key, prefix] of [['runRef', 'run'], ['snapshotRef', 'snapshot'], ['baselineId', 'baseline']] as const)
     assert(new RegExp('^' + prefix + '-[a-z0-9]+(?:-[a-z0-9]+)*$').test(ids[key] ?? ''), 'Set ' + key + ' to a simple new ID.');
+  // The inputs of a pass run record the selection (CR-006). A run of the six stages has no field.
+  const workflow = RunWorkflow.selected(process.env.CHOOM_WORKFLOW);
   const project = prepareRunProject(process.env.CHOOM_PROJECT_KEY, process.env.CHOOM_REFERENCE_BASELINE);
   const producer = producerReceipt(tools);
   mkdirSync(work); mkdirSync(join(work, 'snapshot')); mkdirSync(join(work, 'evidence'));
-  saveJson('evidence/stage1-inputs.json', { formatVersion: 1, ...ids, ...project.identity, target, tools, ...layout, startedAt: utc() });
+  saveJson('evidence/stage1-inputs.json', { formatVersion: 1, ...ids, ...workflow.field(), ...project.identity, target, tools,
+    ...layout, startedAt: utc() });
   if (project.bytes) save(referencePath, project.bytes);
   saveJson(producerRecordPath, producer);
   // A record of the instructions and prompts for this run. No code reads it.
@@ -442,9 +446,11 @@ function checkSuppliedScope(scopeBytes: Buffer, inputs: StageOneInputs, review: 
 }
 
 // Review packets are copied only after validation; the manifest is published last.
-// Discovery has the review gaps and then the gaps that the tools found.
+// Discovery has the review gaps and then the gaps that the tools found. The manifest
+// of a pass run has the workflow of the Stage 1 inputs directly after `mode`.
 function publish(inputs: StageOneInputs, bytes: Map<string, Buffer>, review: Review, inventory: Inventory,
   addedGaps: DiscoveryGap[]): void {
+  const workflow = RunWorkflow.recorded(inputs, 'evidence/stage1-inputs.json');
   for (const [name, content] of bytes) save('evidence/' + name, content);
   const discovery = { formatVersion: 1, kind: 'architecture-discovery', runRef: inputs.runRef,
     questions: review.questions, gaps: [...review.gaps, ...addedGaps] };
@@ -457,7 +463,7 @@ function publish(inputs: StageOneInputs, bytes: Map<string, Buffer>, review: Rev
   const registry = Object.fromEntries(all.map(path => [artifactId(path), { path, sha256: hash(read(path)) }]));
   assert(Object.keys(registry).length === all.length, 'Duplicate artifact IDs.');
   const progress: RunProgress = { inventory: 'complete', baselineRecovery: 'pending' };
-  save('run.yaml', stringify({ formatVersion: 1, id: inputs.runRef, mode: 'A', status: 'in-progress',
+  save('run.yaml', stringify({ formatVersion: 1, id: inputs.runRef, mode: 'A', ...workflow.field(), status: 'in-progress',
     projectKey: inputs.projectKey, referenceBaseline: inputs.referenceBaseline, progress, snapshot: { id: inputs.snapshotRef,
       root: 'snapshot', inventoryRef: 'inventory-001', exclusions: 'exclusions.txt',
       captureMethod: 'rsync copy followed by a checksum dry-run comparison',
@@ -500,6 +506,8 @@ function verify(inputs: StageOneInputs): void {
   assert(args.length === 0, 'verify takes no arguments.');
   const run = parse(read('run.yaml').toString()); const inventory: Inventory = json('evidence/inventory.json');
   assert(run.id === inputs.runRef && run.snapshot.id === inputs.snapshotRef && run.progress?.inventory === 'complete', 'Run identity mismatch.');
+  assert(RunWorkflow.recorded(run, 'run.yaml').workflow === RunWorkflow.recorded(inputs, 'evidence/stage1-inputs.json').workflow,
+    'The workflow in run.yaml differs from the workflow in evidence/stage1-inputs.json.');
   for (const [id, record] of Object.entries<{ path: string; sha256: string }>(run.artifacts))
     assert(hash(read(record.path)) === record.sha256, 'Changed artifact: ' + id);
   verifyInventory(inventory);

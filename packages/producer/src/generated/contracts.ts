@@ -104,6 +104,7 @@ export interface RunManifest {
   formatVersion: 1;
   id: string;
   mode: "A";
+  workflow?: "passes";
   status: "in-progress" | "completed";
   projectKey: ChoomBaselineModel.baselineText;
   referenceBaseline: FrozenBaselineReference | null;

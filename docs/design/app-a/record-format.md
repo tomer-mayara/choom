@@ -671,6 +671,11 @@ Its SHA-256 is computed before decoding. The key comes from that file, an explic
 in 4096 UTF-8 bytes. Stage 1 keeps its exact text and rejects conflicting keys before
 creating the run folder.
 
+For a pass run, Stage 1 also saves `workflow: passes` in `evidence/stage1-inputs.json`
+and in the run manifest. A run of the six stages has no such field in either record.
+Stage 1 `verify` refuses a run whose two records give different workflows. See the
+[run manifest](#run-manifest).
+
 ## Version 6 boundary review
 
 Stage 1 still seeds an empty version 1 baseline. New Stage 4 and 5 proposals carry
@@ -1766,6 +1771,7 @@ gives its fields:
 | `formatVersion` | `1`. |
 | `id` | The run ID that Stage 1 `start` got in `CHOOM_RUN_ID`. |
 | `mode` | `A`. |
+| `workflow` | `passes` for a pass run. A run of the six stages has no field. Stage 1 `start` selects the workflow from `CHOOM_WORKFLOW`: `passes`, `stages`, or no value, which means `stages`. Each stage command after Stage 1 refuses a pass run, and each pass command refuses a run of the six stages ([CR-006](../../change-requests/CR-006-component-passes-and-leak-findings.md#w-workflow-switch-and-fixed-files)). |
 | `status` | `in-progress`, and `completed` after Stage 6 `finish`. |
 | `projectKey`, `referenceBaseline` | The project key and the frozen reference baseline of Stage 1 `start` ([project key](#stage-1-role-evidence-and-project-key)). |
 | `progress` | The progress of each stage, by key: `inventory` (Stage 1), `entryAnalysis` (Stage 2), `inspectionPriorities` (Stage 3), `componentRecovery` (Stage 4), `remainingCode` (Stage 5) and `baselineRecovery` (Stage 6). A stage that completed has `complete`. Stage 1 also writes `baselineRecovery: pending`, and Stage 2 writes `inspectionPriorities: pending`. A stage without a key has not completed. This is the one place for the state of each stage: the summary has no field for it. |

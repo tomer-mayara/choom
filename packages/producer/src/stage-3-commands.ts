@@ -7,9 +7,9 @@ import type * as Ripgrep from '@vscode/ripgrep';
 import type * as TsMorph from 'ts-morph';
 import type * as Yaml from 'yaml';
 import { appendCommandLog, cookbookPrompt } from './attempt-files.ts';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { assert, type Fields, hash, object } from './record-checks.ts';
 import { ripgrepVersion, runRipgrep } from './ripgrep.ts';
+import { WorkflowGuard } from './run-workflow.ts';
 import { collect, type Output } from './stage-3-collect.ts';
 import { exportsRecord } from './stage-3-exports.ts';
 import { StageThreeGaps } from './stage-3-gaps.ts';
@@ -151,7 +151,7 @@ function refusePublishedAttempt(): void {
 
 // The checks before a new attempt folder exists, or before a later action uses its attempt.
 function prepare(): Prepared | undefined {
-  refuseChangedProducerCode(work, tools);
+  new WorkflowGuard('stage-3', 'stages').refuseAfterProducerCode(work, tools);
   if (action !== 'start') {
     directory(attempt);
     assert(self === sourceHelper, 'Use the Stage 3 helper in the trusted checkout.');

@@ -25,6 +25,7 @@ artifacts:
     - path: ../../cookbook/behavior/producer/run-manifest.feature
     - path: ../../cookbook/behavior/producer/tool-gaps.feature
     - path: ../../cookbook/behavior/producer/draft-publication.feature
+    - path: ../../cookbook/behavior/producer/pass-workflow.feature
   observability:
     - path: ../../cookbook/observability/service.yaml
   architecture:

@@ -9,10 +9,10 @@ import type * as Yaml from 'yaml';
 import { CandidateGaps } from './candidate-gaps.ts';
 import { draftUpdate, type DraftUpdate } from './draft-update.ts';
 import { checkReasoningNotSaved, checkVisibleResponse } from './llm-response.ts';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { type Artifact, type Fields, sourceExtension } from './record-checks.ts';
 import { runLayout } from './run-layout.mjs';
 import { RunSummary } from './run-summary.ts';
+import { WorkflowGuard } from './run-workflow.ts';
 import { SavedAttemptFiles } from './saved-attempt-files.ts';
 import type { ProjectTools } from './snapshot-project.ts';
 import { readBaselineYaml, type RecordCounts, type RunRecord, validateDiscoveryRecords } from './stage-6-records.ts';
@@ -131,7 +131,7 @@ const sourceFolder = (name: string): string => name.endsWith('.md') ? documents 
 assert(fileURLToPath(import.meta.url) === join(source, 'stage-4-5-publish.ts'), 'Use the publisher in the trusted checkout.');
 const attempt = directory(join(directory(join(work, 'evidence')), id));
 assert(process.env['CHOOM_STAGE' + stage] === attempt, 'Set the matching stage attempt directory.');
-refuseChangedProducerCode(work, tools);
+new WorkflowGuard('stage-4-5-publish', 'stages').refuseAfterProducerCode(work, tools);
 const require = createRequire(join(tools, 'package.json'));
 const yamlPath = require.resolve('yaml');
 assert(yamlPath.startsWith(join(tools, 'node_modules/yaml') + '/') && realpathSync(yamlPath) === yamlPath,

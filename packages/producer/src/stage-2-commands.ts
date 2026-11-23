@@ -9,14 +9,14 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { checkReasoningNotSaved, checkVisibleResponse } from './llm-response.ts';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { checkQuestionsAndGaps } from './questions-and-gaps.ts';
 import { evidenceBase, type EvidenceTarget, type PointerMessages, resolveEvidence, savedDocument } from './record-checks.ts';
 import { SubjectChecker } from './record-subjects.ts';
+import { WorkflowGuard } from './run-workflow.ts';
 import { SavedAttemptFiles } from './saved-attempt-files.ts';
 
-// The Stage 2 driver. Every action runs from the tool checkout, after it checks
-// that the producer code is the code that started the run. The saved commands of
+// The Stage 2 driver. Every action runs from the tool checkout, after it checks the
+// producer code that started the run and refuses a pass run. The saved commands of
 // each action run the stage modules in the tool checkout.
 // Saved JSON and YAML stay unchecked values until the checks below read them.
 type Fields = Record<string, unknown>;
@@ -510,7 +510,7 @@ else {
   assert(self === checkoutDriver && realpathSync(self) === self && realpathSync(attempt) === attempt,
     'Use the Stage 2 driver in the trusted checkout with a prepared attempt.');
 }
-refuseChangedProducerCode(work, tools);
+new WorkflowGuard('stage-2', 'stages').refuseAfterProducerCode(work, tools);
 if (action !== 'start') refusePublishedAttempt();
 if (action === 'start') {
   mkdirSync(attempt);

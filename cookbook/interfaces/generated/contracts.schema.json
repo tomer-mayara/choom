@@ -5234,6 +5234,10 @@
                     "type": "string",
                     "const": "A"
                 },
+                "workflow": {
+                    "type": "string",
+                    "const": "passes"
+                },
                 "status": {
                     "anyOf": [
                         {

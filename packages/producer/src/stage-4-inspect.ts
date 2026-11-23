@@ -12,10 +12,10 @@ import type * as Yaml from 'yaml';
 import { behaviorEntryRulesFile, readRuleList } from './behavior-entry-rules.ts';
 import { CandidateGaps } from './candidate-gaps.ts';
 import { savedSettings, settingsRef } from './compiler-settings.ts';
-import { refuseChangedProducerCode } from './producer-code.ts';
 import { assert, type Fields, hash, list, object, text } from './record-checks.ts';
 import { resourceAccessRuleList, resourceAccessRulesFile } from './resource-access-rules.ts';
 import { checkPinnedRules, readRules } from './rule-lists.ts';
+import { WorkflowGuard } from './run-workflow.ts';
 import { syntaxParser } from './snapshot-project.ts';
 import { directory, safePath } from './stage-3-inputs.ts';
 import { behaviorEntryRecord, stageOneReviewRef } from './stage-4-behavior-entries.ts';
@@ -77,7 +77,7 @@ assert(!process.env.CHOOM_STAGE4 || process.env.CHOOM_STAGE4 === attempt, 'CHOOM
 assert(fileURLToPath(import.meta.url) === join(tools, 'packages/producer/src/stage-4-inspect.ts'),
   'Use the Stage 4 inspection helper in the trusted checkout.');
 assert(work !== tools && !tools.startsWith(work + '/'), 'Keep the trusted tool checkout out of the saved run.');
-refuseChangedProducerCode(work, tools);
+new WorkflowGuard('stage-4-inspect', 'stages').refuseAfterProducerCode(work, tools);
 const artifactId = (name: string): string => id + '-file@' + encodeURIComponent(name);
 const saved = (name: string): Buffer => { assert(safePath(name), 'Invalid saved path.'); return read(join(attempt, name)); };
 const json = (name: string, bytes = saved(name)): Fields => JSON.parse(utf8(bytes, name)) as Fields;
