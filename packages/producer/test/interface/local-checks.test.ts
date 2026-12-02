@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
 import { producerSource, runHelper, toolsRoot, withScratch } from "../support/commands.ts";
 
-// These commands can run without Docker against the tools installed in the checkout.
+// These commands run against the tools installed in the checkout.
 interface DuplicationFixture { root: string; work: string; output: string }
 interface DuplicationModule { fixtureRun(): DuplicationFixture }
 
@@ -26,61 +25,7 @@ function savedSnapshot(work: string, snapshotId: string): { inventory: string; d
   return { inventory: join(work, "evidence/inventory.json"), digest: sha256(inventory) };
 }
 
-// The one line that the Stage 4 graph fixture prints when it approves the tools.
-// The Node version is the version of the node program on PATH, which runs the helper.
-// The fixture has five passes: an import, a require and a CommonJS pass over all its
-// files, and an import and a require pass over two of them.
-function graphFixtureApproval(): string {
-  const node = spawnSync("node", ["--version"], { encoding: "utf8" }).stdout.trim().replace(/^v/, "");
-  const toolVersions = { node, dependencyCruiser: "18.7.2", typescript: "6.0.2", enhancedResolve: "5.26.0" };
-  return JSON.stringify({ status: "approved", toolVersions, contextCount: 5 }) + "\n";
-}
-
 describe("local producer tool checks", () => {
-  test("the Stage 4 graph fixture approves the checkout's dependency-cruiser toolchain", () => {
-    const result = runHelper(helper("stage-4-graph.ts"), ["--fixture"], { CHOOM_GRAPH_TOOLS: toolsRoot });
-    expect(result).toEqual({ status: 0, stdout: graphFixtureApproval(), stderr: "" });
-  }, 60_000);
-
-  // Stage 4 mounts only the graph helper in the graph container, as
-  // /producer/stage-4-graph.mts with no package.json. A copy in the same form runs the fixture.
-  test("the Stage 4 graph fixture runs from a copy of the graph helper alone, as the container gets it", () => {
-    withScratch((scratch) => {
-      mkdirSync(join(scratch, "producer"));
-      const copy = join(scratch, "producer/stage-4-graph.mts");
-      copyFileSync(helper("stage-4-graph.ts"), copy);
-      const result = runHelper(copy, ["--fixture"], { CHOOM_GRAPH_TOOLS: toolsRoot });
-      expect(result).toEqual({ status: 0, stdout: graphFixtureApproval(), stderr: "" });
-    });
-  }, 60_000);
-
-  test("the Knip image check passes in both modes with the checkout's Knip", () => {
-    const result = runHelper(helper("check-knip-image.mjs"), [],
-      { CHOOM_KNIP_TOOLS: toolsRoot, KNIP_DISABLE_RAW_TRANSFER: "1" });
-    expect({ status: result.status, stderr: result.stderr }).toEqual({ status: 0, stderr: "" });
-    const report = JSON.parse(result.stdout) as { knip: string; check: { status: string; runs: { mode: string; exitCode: number }[] } };
-    expect(report.knip).toBe("6.44.1");
-    expect(report.check.status).toBe("passed");
-    expect(report.check.runs.map(({ mode, exitCode }) => [mode, exitCode])).toEqual([["normal", 1], ["production", 1]]);
-  }, 60_000);
-
-  test("the inventory view prepares and verifies an inventory-only input copy", () => {
-    withScratch((scratch) => {
-      const work = join(scratch, "run");
-      const { inventory, digest } = savedSnapshot(work, "snapshot-check");
-      const view = (operation: string) => runHelper(helper("inventory-view.py"),
-        [operation, work, inventory, digest, "snapshot-check", "s4-check"]);
-      const prepared = view("prepare");
-      expect({ status: prepared.status, stderr: prepared.stderr }).toEqual({ status: 0, stderr: "" });
-      expect(JSON.parse(prepared.stdout)).toMatchObject({ status: "verified", operation: "prepare", files: 1,
-        viewRoot: join(work, "knip-input-" + digest), reused: false, unindexedInputsAvailable: false });
-      expect(readFileSync(join(work, "knip-input-" + digest, "app.ts"), "utf8")).toBe("export const value = 1;\n");
-      const verified = view("verify");
-      expect({ status: verified.status, stderr: verified.stderr }).toEqual({ status: 0, stderr: "" });
-      expect(JSON.parse(verified.stdout)).toMatchObject({ status: "verified", operation: "verify", files: 1 });
-    });
-  });
-
   test("the recovery check verifies retained inputs and writes nothing", () => {
     withScratch((scratch) => {
       const previous = join(scratch, "previous");

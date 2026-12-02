@@ -38,33 +38,3 @@ model RunProject {
 
   referenceBaseline: FrozenBaselineReference | null;
 }
-
-@extension("additionalProperties", false)
-model CandidateKnipClaim {
-  mode: "normal" | "production";
-  receiptRef: string;
-  outcome: "unknown" | "reported";
-}
-
-@extension("additionalProperties", false)
-model RegistrationClue {
-  kind: "registration";
-  operation: string;
-  context: Choom.BaselineModel.BoundaryRole;
-  sourceRef: string;
-}
-
-@extension("additionalProperties", false)
-model UnresolvedLoaderClue {
-  kind: "unresolved-loader";
-  context: "unknown";
-  sourceRef: string;
-  matchRef: string;
-  expression: string;
-  missingBinding: string;
-}
-
-union InspectionClue {
-  RegistrationClue,
-  UnresolvedLoaderClue,
-}

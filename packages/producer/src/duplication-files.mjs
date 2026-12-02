@@ -10,13 +10,13 @@ import { runLayout } from './run-layout.mjs';
 
 export const toolRoot = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
 export const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-export const encode = value => Buffer.from(JSON.stringify(value, null, 2) + '\n');
+const encode = value => Buffer.from(JSON.stringify(value, null, 2) + '\n');
 export const assert = (condition, message) => { if (!condition) throw new Error(message); };
 export const now = () => new Date().toISOString();
 export const safePath = path => typeof path === 'string' && path.length <= 4096 &&
   !isAbsolute(path) && !/^[a-z]:/i.test(path) && !/[\\\u0000-\u001f\u007f]/.test(path) &&
   path.split('/').every(part => part && part !== '.' && part !== '..');
-export const isDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const isDigest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
 export function toolIdentity() {
   const folder = join(toolRoot, 'packages/producer/src');
@@ -59,7 +59,7 @@ export function savedFile(root, name, limit = 16 * 1024 * 1024) {
   } finally { closeSync(fd); }
 }
 
-export function listFiles(root, prefix = '') {
+function listFiles(root, prefix = '') {
   return readdirSync(join(root, prefix)).sort().flatMap(name => {
     const path = prefix ? prefix + '/' + name : name;
     assert(safePath(path), 'Unsafe snapshot path.');

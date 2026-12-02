@@ -9,7 +9,7 @@ configuration retain their own artifacts.
 | --- | --- | --- | --- |
 | Workspace UI and layout | [`src/component.yaml`](../src/component.yaml) | [Baseline opening](behavior/baseline-viewer/open.feature) and [file input](behavior/baseline-viewer/input.feature) | [Workflow](interfaces/workflow.tsp), [baseline codec](interfaces/baseline-codec.tsp), and [UI outcomes](interfaces/workspace.md) |
 | Baseline model | [`packages/baseline-model/component.yaml`](../packages/baseline-model/component.yaml) | [Baseline validation](behavior/baseline-viewer/validation.feature) | [Baseline contract](interfaces/baseline.tsp), [validation notes](interfaces/baseline.md), and [validator](../packages/baseline-model/src/baseline.ts) |
-| Producer | [`packages/producer/component.yaml`](../packages/producer/component.yaml) | [Baseline recovery](behavior/producer/recovery.feature), [visible LLM response](behavior/producer/visible-response.feature), [parsing profile](behavior/producer/parsing-profile.feature), [Git identity](behavior/producer/git-identity.feature), [snapshot search](behavior/producer/snapshot-search.feature), [source structure](behavior/producer/source-structure.feature), [module kinds](behavior/producer/module-kinds.feature) and [symbol references](behavior/producer/symbol-references.feature) | [Stage 4 and 5 record format](../docs/design/app-a/record-format.md) and the [command line](../packages/producer/src/cli.ts) |
+| Producer | [`packages/producer/component.yaml`](../packages/producer/component.yaml) | [Baseline recovery](behavior/producer/recovery.feature), [visible LLM response](behavior/producer/visible-response.feature), [parsing profile](behavior/producer/parsing-profile.feature), [Git identity](behavior/producer/git-identity.feature) and [one workflow](behavior/producer/pass-workflow.feature) | [Record format](../docs/design/app-a/record-format.md), [pass records](../docs/design/app-a/pass-records.md) and the [command line](../packages/producer/src/cli.ts) |
 | Duplication model | [`src/domain/component.yaml`](../src/domain/component.yaml) | [Duplication report validation](behavior/baseline-viewer/duplication-report-codec.feature) | [Duplication contract](interfaces/interface-duplication.tsp) and [report notes](interfaces/interface-duplication.md) |
 | Desktop adapter | [`src/platform/component.yaml`](../src/platform/component.yaml) | Baseline file selection and reading through the workspace | [Native file operations](interfaces/desktop-documents.tsp); [desktop boundary](interfaces/desktop.md) |
 | Native shell | [`src-tauri/component.yaml`](../src-tauri/component.yaml) | [Installed baseline acceptance](../docs/change-requests/BV-native-acceptance.md) | Native file operations, Tauri [capability](../src-tauri/capabilities/main.json), and [configuration](../src-tauri/tauri.conf.json) |
@@ -18,26 +18,20 @@ The producer also owns the [baseline decisions](behavior/producer/baseline-decis
 behavior: it records human decisions about a published baseline.
 It owns the [baseline versions](behavior/producer/baseline-versions.feature)
 behavior too: it makes the next baseline version from recorded decisions.
-It also owns the [behavior entry candidates](behavior/producer/behavior-entries.feature)
-behavior: Stage 4 applies its pinned behavior entry rules to the source.
-It owns the [code units](behavior/producer/code-units.feature) behavior too:
-symbol selectors divide a file into code units, which the producer checks on the saved snapshot.
-It owns the [dependencies of divided files](behavior/producer/part-dependencies.feature)
-behavior too: Stage 5 places each import of a divided file in the part that uses it.
-It owns the [resource access sites](behavior/producer/resource-access.feature)
-behavior too: Stage 4 applies its pinned resource access rules to the source.
-It owns the [Knip plugin patterns](behavior/producer/knip-plugins.feature)
-behavior too: Stage 2 copies the default entry patterns of Knip plugins and never runs a settings file.
-It owns the [discovery digest](behavior/producer/discovery-digest.feature)
-behavior too: Stage 6 binds the discovery result to the saved baseline file by its SHA-256.
-It owns the completion checks too: the producer refuses records that fail a
-completion check of the design before Step 2 reads the result. Five features
-state them:
-[subjects of questions and gaps](behavior/producer/issue-subjects.feature),
-[reviewed evidence](behavior/producer/reviewed-evidence.feature),
-[the run manifest](behavior/producer/run-manifest.feature),
-[gaps for tool results](behavior/producer/tool-gaps.feature) and
-[draft publication](behavior/producer/draft-publication.feature).
+It owns the behavior of the passes of the pass workflow (CR-006):
+[the component pass](behavior/producer/component-pass.feature),
+[the interface pass](behavior/producer/interface-pass.feature),
+[the call graph](behavior/producer/call-graph.feature),
+[the independence of the model](behavior/producer/model-independence.feature),
+[the leak comparison](behavior/producer/leak-comparison.feature),
+[the leak review](behavior/producer/leak-review.feature) and
+[the save pass](behavior/producer/save.feature).
+It owns the [component boundaries](behavior/producer/component-boundaries.feature)
+behavior of Stage 1 too: the role review and the reference baseline of a run.
+It owns the completion check of the
+[subjects of questions and gaps](behavior/producer/issue-subjects.feature) too:
+Stage 1 refuses a question or gap whose subject names nothing of the run.
+Ticket R1 of CR-006 retired the six stages and their features.
 
 The workspace also owns the [discovery result](behavior/baseline-viewer/discovery-result.feature)
 behavior: a reader attaches the discovery result of the open baseline file, reads

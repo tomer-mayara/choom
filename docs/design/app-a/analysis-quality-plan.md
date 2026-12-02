@@ -1,8 +1,12 @@
 # Appendix A analysis quality plan
 
-This plan covers the six-stage architecture analysis and its published handoff.
-The review on 20 November 2026 used TraceRelic run `run-002` and the Choom
+This plan covers the architecture analysis of Appendix A and its published
+handoff. The review on 20 November 2026 used TraceRelic run `run-002` and the Choom
 producer and viewer changes in [PR 99](https://github.com/tomer-mayara/choom/pull/99).
+That run used the six stages, which ticket R1 of
+[CR-006](../../change-requests/CR-006-component-passes-and-leak-findings.md)
+retired. The sections up to the transfer check record that review. A
+[full-run evaluation](#next-full-run-evaluation) now uses the pass workflow.
 
 ## Outcome and checks
 
@@ -44,7 +48,7 @@ reading the [worked example and its source identity](examples/tracerelic-run-002
 
 ## Changes to the process
 
-- The [manager assignment](start-here.md#manager-and-stage-workers) and stage
+- The manager assignment and stage
   prompts state the evidence a worker can establish at each stage. Early workers
   report roles, roots or clues. Modelers trace declarations and actual uses.
   Readiness checks the member, access kind, direct owner, role and source
@@ -93,26 +97,35 @@ review the logging enum and subclass sites, and update the two purpose fields,
 the history example and the dated caller-search explanation. In Stage 6, check
 each finding above against the new proposal and source range. Open the fixed
 pair and confirm the history test consumer appears with its test role. This
-produces a corrected input for a later duplicated-interface assessment.
+produces a corrected input for a later duplicated-interface assessment. The six
+stages are retired, so a follow-up now uses the pass workflow and makes the same
+checks in the reviews of its passes.
 
 ## Next full-run evaluation
 
+A full-run evaluation uses the pass workflow.
+[Evaluation E3](../../change-requests/CR-006-evaluation-E3-bitcoin-metric.md) of
+CR-006 followed this method.
+
 1. **Before assigning workers**, select a repository and revision kept apart
-   from prompt development. Have an independent reviewer write down the
-   public entries, a representative source use, the runtime role of that use,
-   and a limitation or unsupported claim. Withhold those answers from workers.
-   For a library, include self-use and the scope of evidence about outside
-   consumers. Use relevant cases from the [evaluation design](../llm-led-architecture-analysis.md#evaluation).
-2. **Run all six stages** from the [manager guide](start-here.md) in a new
-   workspace with a pinned Choom checkout. Save the stage packets and receipts.
-   Check that the fixed pair opens in the viewer and that discovery names the
-   digest of the opened bytes.
-3. **Compare the independent answers** with the handoff and its supporting
-   ranges. Record matches, false claims, missed source uses and unresolved
-   cases with their scopes. Reconcile the reported graph and ownership counts.
-   An operation and caller pass when the cited ranges establish that exact
-   relation. A negative finding needs a complete search over its stated scope.
-4. **Resolve discrepancies** in the stage that introduced them. For an already
-   published result, attach dated corrections to the identified version or
-   publish a new version. Recheck the affected case on another unseen revision
-   before making a broader quality claim.
+   from prompt development. Have an independent reviewer write down the expected
+   components, five or more expected leaks from production code, and one expected
+   split candidate. Each gets a confidence. Record the SHA-256 of these
+   expectations before the run. Withhold them from the run manager and the
+   workers. Use relevant cases from the [evaluation design](../llm-led-architecture-analysis.md#evaluation).
+2. **Run all passes** from the [manager guide](start-here.md) in a new
+   workspace with a pinned Choom checkout. Keep the run folder and the review
+   folders. Check that the fixed baseline and the fixed discovery result open
+   together in the viewer. Check that the discovery result names the digest of
+   the opened bytes.
+3. **Compare the expectations** with the fixed findings record and its supporting
+   ranges. After `save verify`, the reviewer judges each leak group from
+   production code without the leak review. Count the expected leaks that the
+   run found, the missed leaks with their cause, the false findings and the
+   split. Record the coverage of the call graph and the files without an owner.
+   Record each place where the run manager departs from the guide. Read the tool
+   calls of each worker session, and record each read outside the assignment.
+4. **Resolve discrepancies** where they come from: the guide, a cookbook, a
+   prompt or a check of the tool. Correct each one in a new ticket. Recheck the
+   affected case on another unseen repository before making a broader quality
+   claim.

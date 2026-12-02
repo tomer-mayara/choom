@@ -255,14 +255,14 @@ For each ticket:
    result, and any limits. Existing behavior that must remain unchanged starts
    with passing characterization tests; do not break it to create a false red.
 
-Use the [repository test definitions](../coding-principles.md#test-types) and
-[Gherkin guide](../gherkin-guide.md). Put shared fixtures outside category folders.
+Use the repository test definitions and
+Gherkin guide. Put shared fixtures outside category folders.
 Add scenarios under `cookbook/behavior/baseline-viewer/` with `@baseline-viewer`
 and the ticket tag. Add `@browser` or `@packaged` where applicable. Link features
 from the owning manifest and register their steps/suites in the real runners.
 
 Each ticket updates the constraints and documentation that it changes. Follow
-the [new feature cookbook](../new-feature-cookbook.md). Do not add behavior tests
+the new feature cookbook. Do not add behavior tests
 for documentation, scripts, or configuration. Use their relevant checks instead.
 
 | Ticket | Result | Depends on |

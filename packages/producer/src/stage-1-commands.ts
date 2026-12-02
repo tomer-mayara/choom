@@ -6,7 +6,7 @@ import { appendFileSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpa
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { checkReasoningNotSaved, checkVisibleResponse } from './llm-response.ts';
+import { checkLlmReview } from './llm-response.ts';
 import { producerReceipt, producerRecordPath, refuseChangedProducerCode } from './producer-code.ts';
 import { checkQuestionsAndGaps } from './questions-and-gaps.ts';
 import { evidenceBase, type EvidenceTarget, type PointerMessages, resolveEvidence, savedDocument } from './record-checks.ts';
@@ -18,6 +18,7 @@ import { defaultCaptureExclusions, readCaptureExclusions } from './stage-1-exclu
 import { prepareRunProject, referencePath, referenceRef } from './stage-1-project.ts';
 import type { RunManifest, RunProgress, RunProject } from './generated/contracts.ts';
 import { validateUnitUseReview } from './stage-1-role-use.ts';
+import { StageOneRoles, stageOneReviewRef } from './stage-1-roles.ts';
 import { settingsTool, stageOneGaps } from './stage-1-gaps.ts';
 import { type GitIdentityRecord, gitIdentity, gitIdentityGaps, gitIdentityPath, gitIdentityRef, type RunGit }
   from './stage-1-git.ts';
@@ -168,7 +169,8 @@ function startRun(): void {
     baselineId: process.env.CHOOM_BASELINE_ID };
   for (const [key, prefix] of [['runRef', 'run'], ['snapshotRef', 'snapshot'], ['baselineId', 'baseline']] as const)
     assert(new RegExp('^' + prefix + '-[a-z0-9]+(?:-[a-z0-9]+)*$').test(ids[key] ?? ''), 'Set ' + key + ' to a simple new ID.');
-  // The inputs of a pass run record the selection (CR-006). A run of the six stages has no field.
+  // The inputs of a pass run record the workflow (CR-006). The six stages are retired
+  // (ticket R1), so the setting stages is refused here, before start makes the run folder.
   const workflow = RunWorkflow.selected(process.env.CHOOM_WORKFLOW);
   const project = prepareRunProject(process.env.CHOOM_PROJECT_KEY, process.env.CHOOM_REFERENCE_BASELINE);
   const producer = producerReceipt(tools);
@@ -330,15 +332,10 @@ function readReview(reviewDir: string, inputs: StageOneInputs): { bytes: Map<str
   assert(review?.formatVersion === 1 && review.snapshotRef === inputs.snapshotRef && review.llmReview === 'recorded' &&
     lists.every(key => Array.isArray(review[key])) && Object.keys(review).length === lists.length + 3,
   'Expected a complete Stage 1 review.');
-  const call = parse(file('llm-call.yaml').toString());
-  assert(call && ['provider', 'model', 'date'].every(key => text(call[key])) &&
-    (call.settings === 'unknown' || (call.settings !== null && typeof call.settings === 'object' && !Array.isArray(call.settings))),
-  'Record LLM provider, model, date and settings; use unknown for unavailable metadata.');
-  assert(packet.every(name => file(name).length), 'Empty review packet file.');
-  assert(file('llm-response.md').toString().includes(file('review.yaml').toString().trim()),
-    'Save the complete final review YAML in the LLM response.');
-  checkReasoningNotSaved(call, 'llm-call.yaml');
-  checkVisibleResponse(file('llm-response.md').toString(), 'llm-response.md');
+  // The rules of the response and of the call record, which components finish also uses. Only the response of the
+  // Stage 1 review holds the review.
+  checkLlmReview({ files: [...bytes.values()], call: parse(file('llm-call.yaml').toString()), callFile: 'llm-call.yaml',
+    response: file('llm-response.md').toString(), responseFile: 'llm-response.md', review: file('review.yaml').toString() });
   return { bytes, review };
 }
 
@@ -371,8 +368,9 @@ function reviewSources(review: Review, inventory: Inventory): ReviewEvidence {
 const pointerMessages: PointerMessages = { invalid: 'Invalid JSON Pointer: ', escape: 'Invalid JSON Pointer: ',
   index: 'Unresolved JSON Pointer: ', unresolved: 'Unresolved JSON Pointer: ' };
 
-// An evidence reference resolves as every later stage resolves it, so later stages
-// accept each question and gap that Stage 1 saves.
+// An evidence reference resolves with the resolver of record-checks.ts. In a run of the
+// six stages, the shared record checks of Stages 4 to 6 resolved it in the same way, so
+// they accepted each question and gap that Stage 1 saved.
 function checkReference(ref: unknown, { artifacts, sources }: ReviewEvidence): void {
   assert(text(ref), 'Empty evidence reference.');
   const id = evidenceBase(ref);
@@ -404,8 +402,8 @@ function checkReviewItems(review: Review, evidence: ReviewEvidence): void {
 }
 
 // The IDs of the gaps that finish adds stay unique: no review question or gap uses them.
-// No question or gap uses the baseline ID either: Stages 4 to 6 reserve it for the
-// fixed baseline, and later stages keep each question and gap unchanged.
+// No question or gap uses the baseline ID either: the fixed baseline has that ID, and
+// the later records keep each question and gap unchanged.
 function checkReservedIds(review: Review, added: AddedGaps[], baselineId: string): void {
   for (const item of [...review.questions, ...review.gaps])
     assert(item.id !== baselineId, 'The ID ' + item.id + ' is reserved for the baseline. Use a different ID.');
@@ -447,7 +445,9 @@ function checkSuppliedScope(scopeBytes: Buffer, inputs: StageOneInputs, review: 
 
 // Review packets are copied only after validation; the manifest is published last.
 // Discovery has the review gaps and then the gaps that the tools found. The manifest
-// of a pass run has the workflow of the Stage 1 inputs directly after `mode`.
+// of a pass run has the workflow of the Stage 1 inputs directly after `mode`. The last
+// line names the next step, the component pass: start makes only pass runs (CR-006,
+// ticket R1).
 function publish(inputs: StageOneInputs, bytes: Map<string, Buffer>, review: Review, inventory: Inventory,
   addedGaps: DiscoveryGap[]): void {
   const workflow = RunWorkflow.recorded(inputs, 'evidence/stage1-inputs.json');
@@ -471,7 +471,7 @@ function publish(inputs: StageOneInputs, bytes: Map<string, Buffer>, review: Rev
       capturedAt: read('evidence/captured-at.txt').toString().trim() },
     coverage: new RunSummary({ inventory, reviewRef: 'review-001', issuesRef: 'discovery-001', issues: discovery })
       .coverage(), artifacts: registry } satisfies RunManifest));
-  console.log('Stage 1 saved. Run verify, then continue to Stage 2.');
+  console.log('Stage 1 saved. Run verify, then continue to the component pass.');
 }
 
 function finish(inputs: StageOneInputs): void {
@@ -483,10 +483,12 @@ function finish(inputs: StageOneInputs): void {
   const { bytes, review } = readReview(reviewDir, inputs);
   const evidence = reviewSources(review, inventory);
   checkReviewItems(review, evidence);
+  // Each role selector selects a file of the inventory (CR-006, ticket D2), as the passes read it.
+  new StageOneRoles({ roles: review.roles }, stageOneReviewRef).refuseUnselected(inventory.files.map(file => file.path));
   checkReservedIds(review, added, inputs.baselineId);
   const discovery = { questions: review.questions, gaps: [...review.gaps, ...added.flatMap(({ gaps }) => gaps)] };
   checkQuestionsAndGaps(discovery);
-  // Each subject names a file or folder of the snapshot, the snapshot ID, or a question or gap. Stage 2 adds the first entry candidates.
+  // Each subject names a file or folder of the snapshot, the snapshot ID, or a question or gap. Stage 1 has no entry candidates.
   SubjectChecker.beforeBaseline({ paths: inventory.files.map(file => file.path), snapshotRef: inputs.snapshotRef, issues: discovery,
     candidateIds: [] }).check();
   checkSuppliedScope(bytes.get('review-scope.json') as Buffer, inputs, review, evidence);

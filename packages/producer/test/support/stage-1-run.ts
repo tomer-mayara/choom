@@ -6,6 +6,9 @@ import { pathWithDoubles } from "./tool-doubles.ts";
 
 // Helpers that run Stage 1 the way the step-1 cookbook does, on a small target
 // folder. The capture needs rsync: give a PATH with the test double.
+// A run without CHOOM_WORKFLOW is a pass run (CR-006, ticket D1), and Stage 1 start
+// refuses the setting stages since ticket R1. These helpers give no setting, so they
+// make a pass run. The helpers of a pass run (pass-run.ts) set the value passes.
 export interface StageOneRun { target: string; work: string; review: string; tools: string; env: Record<string, string> }
 
 const stageOneSnapshotRef = "snapshot-check";
@@ -44,6 +47,8 @@ export function writeFiles(root: string, files: Record<string, string>): void {
   }
 }
 
+// A Stage 1 run of the target in the scratch folder, before start. `env` can replace
+// each setting, such as CHOOM_WORKFLOW.
 export function stageOneRun(scratch: string, env: Record<string, string>, tools = toolsRoot,
   target = settingsTarget): StageOneRun {
   const run = { target: join(scratch, "target"), work: join(scratch, "run"), review: join(scratch, "review"), tools,
@@ -98,13 +103,15 @@ export interface ReviewPacket { review: Fields; scope: Fields; call: Fields; pro
 // A complete Stage 1 review packet that cites one saved excerpt. A test can
 // change any part before it writes the packet. Finish refuses a subject that names
 // nothing, so the question names the file of the excerpt, which each target has, and
-// the gap of a missing input names the snapshot ID.
+// the gap of a missing input names the snapshot ID. Finish also refuses a role selector
+// that selects no file (CR-006, ticket D2), so the role record selects the file of the
+// excerpt too: package.json, a configuration file, in each helper of this module.
 export function reviewPacket(excerpt: Excerpt): ReviewPacket {
   const source = { id: excerpt.id, snapshotRef: excerpt.snapshotRef, path: excerpt.path, sha256: excerpt.sha256,
     lines: excerpt.lines };
   return {
     review: { formatVersion: 1, snapshotRef: stageOneSnapshotRef, reviewedFiles: [source],
-      roles: [{ selector: "app.ts", roles: ["source"], basis: "observed", evidenceRefs: ["inventory-001"],
+      roles: [{ selector: excerpt.path, roles: ["configuration"], basis: "observed", evidenceRefs: ["inventory-001"],
         useReview: { unitScope: "unknown", basis: "partial-review", uses: [], evidenceRefs: ["inventory-001"],
           limits: ["Only file purpose was inspected."] } }],
       workspaceDeclarations: [{ path: "package.json", patterns: ["packages/*"], membershipStatus: "unverified",

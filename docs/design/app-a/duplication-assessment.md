@@ -1,6 +1,7 @@
 # Review duplicated interfaces
 
-Run this assessment after the six stages of [Step 1](start-here.md) finish.
+Run this assessment after a run of [Step 1](start-here.md) is complete, after
+`save finish`. A run that the retired six stages completed works too.
 It adds evidence for [Step 2](../llm-led-architecture-analysis.md#step-2-investigate-isolation-and-granularity).
 Keep the completed Step 1 folder unchanged. The assessment has a new ID,
 manifest and output folder. Choom reads its saved report; the viewer does not

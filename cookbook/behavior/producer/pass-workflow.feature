@@ -1,10 +1,15 @@
 @producer
 Feature: A run uses one workflow
-  Stage 1 `start` selects the workflow of a run from CHOOM_WORKFLOW: the six
-  stages or the passes (CR-006). A command of one workflow refuses a run of the
-  other workflow.
+  Stage 1 `start` selects the workflow of a run from CHOOM_WORKFLOW (CR-006).
+  Without a setting, the run uses the passes (ticket D1). The six stages are
+  retired (ticket R1), so the setting stages is refused.
 
-  Scenario: A stage command meets a pass run
-    Given a run that completed Stage 1 with the pass workflow
-    When the operator runs stage-2 start on that run
+  Scenario: The six stages are retired
+    Given a target repository
+    When the operator runs stage-1 start with CHOOM_WORKFLOW=stages
     Then the command refuses and names the pass workflow
+
+  Scenario: A run without a workflow setting uses the pass workflow
+    Given a target repository
+    When the operator runs stage-1 start without a workflow setting
+    Then the Stage 1 inputs name the pass workflow

@@ -145,7 +145,7 @@ Native operations supply bounded text and path access. Workspace code parses
 manifests with one browser-compatible YAML library, introduced in T03; the
 existing tooling's `Bun.YAML` is unavailable in the WebView. Update the
 [strict manifest validator](https://github.com/tomer-mayara/choom/blob/58c7fe4778df6aa04eb50a0ad548c5097547b8de/scripts/validate-components.ts),
-[linking guidance](../new-feature-cookbook.md#linking-file), and root metadata
+linking guidance, and root metadata
 together without importing tooling into production.
 
 Use the same native canonical-path policy for component directories and local
@@ -379,9 +379,9 @@ Export failure does not turn a successful import into failure.
 
 ## Validation and release policy
 
-Follow the [cookbook](../new-feature-cookbook.md),
-[coding principles](../coding-principles.md), and
-[coding standards](../coding-standards.md). Tickets below are the implementation
+Follow the cookbook,
+coding principles, and
+coding standards. Tickets below are the implementation
 sequence. T01 starts executable Gherkin; production changes then use focused
 TDD red, green, and refactor steps. Keep characterization green. The ordered
 draft is not mergeable until required scenarios pass; no undefined, skipped,

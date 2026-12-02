@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
 
-// The small checks that the shared record validator modules and the Stage 3
-// finalizer use, and the evidence reference resolver of every stage. Saved JSON
-// and YAML stay unchecked values until these checks read them.
+// The small checks that Stage 1, the pass commands and the baseline commands use,
+// and the evidence reference resolver of Stage 1. Saved JSON and YAML stay
+// unchecked values until these checks read them.
 export type Fields = Record<string, unknown>;
-export interface Artifact { path: string; bytes: Buffer; sha256: string }
 // The words of one stage's messages for a JSON Pointer that it refuses. Each stage
 // keeps its own words; the message ends with the reference.
 export interface PointerMessages {
@@ -25,23 +24,14 @@ export function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
 }
 
-/** Resolve a validated local record ID, retaining its identity in a refusal. */
-export function referenced<Value>(records: ReadonlyMap<string, Value>, id: string): Value {
-  const value = records.get(id);
-  assert(value !== undefined, 'Missing selected record: ' + id);
-  return value;
-}
-
 export const hash = (bytes: string | Buffer): string => createHash('sha256').update(bytes).digest('hex');
 export const object = (value: unknown): value is Fields => value !== null && typeof value === 'object' && !Array.isArray(value);
 export const text = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
 export const strings = (value: unknown): value is string[] => Array.isArray(value) && value.length > 0 && value.every(text);
 export const exact = (value: unknown, keys: readonly string[]): value is Fields => object(value) &&
   Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
-export const json = (bytes: Buffer): unknown => JSON.parse(bytes.toString('utf8'));
 // The path of a JavaScript or TypeScript source file: .js, .jsx, .mjs, .cjs, .ts, .tsx,
-// .mts or .cts, which includes declaration files. stage-4-graph.ts keeps its own copy,
-// because the graph container runs that file alone.
+// .mts or .cts, which includes declaration files.
 export const sourceExtension = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 // True when the value is one of the listed values.
 export const oneOf = (values: readonly unknown[], value: unknown): boolean => values.includes(value);
@@ -54,8 +44,8 @@ export function list(value: unknown, label: string): unknown[] {
 // A saved file holds a document only as JSON (.json) or YAML (.yaml or .yml).
 const documentFile = (path: string): boolean => /\.(?:json|ya?ml)$/.test(path);
 
-// The document of a saved JSON or YAML file, as every stage reads it. `parseYaml` is
-// the trusted YAML parser of the stage.
+// The document of a saved JSON or YAML file, as each command reads it. `parseYaml` is
+// the trusted YAML parser of the command.
 export function savedDocument(path: string, text: string, parseYaml: (text: string) => unknown): unknown {
   assert(documentFile(path), 'Not a JSON or YAML file: ' + path);
   return path.endsWith('.json') ? JSON.parse(text) : parseYaml(text);
@@ -67,7 +57,7 @@ export function evidenceBase(ref: string): string {
   return split < 0 ? ref : ref.slice(0, split);
 }
 
-// The value that an evidence reference names, as every stage resolves it. The ID of
+// The value that an evidence reference names, as each command resolves it. The ID of
 // the target can be followed by # and a JSON Pointer (RFC 6901) in URI fragment form.
 // The pointer starts at the source record, or at the document of a JSON or YAML file.
 // A list index is 0 or a number without a leading zero. Any file can be cited whole,

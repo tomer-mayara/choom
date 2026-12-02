@@ -1,21 +1,22 @@
 import { z } from "zod";
 import { baselineFileDigestSchema } from "./baseline-decisions.ts";
 import { baselineId, baselineText } from "./baseline-statements.ts";
+import {
+  checkTextBudget, type FixedRecordProblemCode, limitParams, ownField, schemaProblem, shownValue,
+} from "./fixed-record-checks.ts";
 import type { DiscoveryResult } from "./generated/contracts.ts";
-import { utf8Bounded, utf8Length } from "./utf8-limits.ts";
+import { utf8Bounded } from "./utf8-limits.ts";
 
 // The part of a fixed discovery result that the viewer reads (CR-004). TypeSpec
 // owns the structure (discovery-result.tsp). This schema also checks the UTF-8
 // byte limits, the limit of questions and gaps together, the text budget and the
-// unique IDs. An issue of a limit has the code too_big or the params of `limit`.
+// unique IDs. An issue of a limit is a list that is too long (too_big) or has the
+// params `limitParams` (fixed-record-checks.ts).
 
 const recordLimit = 5_000;
-const textBudget = 4 * 1024 * 1024;
-const shownLength = 200;
-const limit = { limit: true };
 
-const reference = utf8Bounded(baselineText, 4 * 1024, limit);
-const text = utf8Bounded(baselineText, 16 * 1024, limit);
+const reference = utf8Bounded(baselineText, 4 * 1024, limitParams);
+const text = utf8Bounded(baselineText, 16 * 1024, limitParams);
 const subjectRefs = z.array(reference).min(1, "Expected at least one subject reference.")
   .max(100, "The limit is 100 subject references for each question or gap.");
 const evidenceRefs = z.array(reference).min(1, "Expected at least one evidence reference.");
@@ -24,7 +25,7 @@ const question = z.strictObject({ id: reference, subjectRefs, text, evidenceRefs
 const gap = z.strictObject({ id: reference, kind: reference, subjectRefs, reason: text, evidenceRefs });
 
 /** Why a discovery result cannot be shown with a saved baseline. */
-export type DiscoveryProblemCode = "unsupported-version" | "invalid-document" | "limit-exceeded" | "baseline-mismatch";
+export type DiscoveryProblemCode = FixedRecordProblemCode;
 
 /** The saved baseline file that a discovery result must name: the baseline ID and the SHA-256 of the file bytes. */
 export interface DiscoveryBaseline {
@@ -37,30 +38,9 @@ export type DiscoveryCheck =
   | { readonly status: "valid"; readonly result: DiscoveryResult }
   | { readonly status: "invalid"; readonly code: DiscoveryProblemCode; readonly message: string };
 
-/** A value in a message, shortened after 200 characters. */
-function shownValue(value: string): string {
-  return value.length > shownLength ? `${value.slice(0, shownLength)}...` : value;
-}
-
-// All string values of the result, also those of the fields that the viewer does
-// not read, counted as for the duplication report: the UTF-8 bytes of each value
-// that occurs, and no keys. The walk uses a list, so deep data cannot exhaust the
-// call stack, and it stops at the budget.
-function withinTextBudget(value: unknown): boolean {
-  const pending: unknown[] = [value];
-  let bytes = 0;
-  while (pending.length > 0) {
-    const current = pending.pop();
-    if (typeof current === "string") bytes += utf8Length(current);
-    else if (current !== null && typeof current === "object") for (const child of Object.values(current)) pending.push(child);
-    if (bytes > textBudget) return false;
-  }
-  return true;
-}
-
 function checkRecords(result: Pick<DiscoveryResult, "questions" | "gaps">, context: z.RefinementCtx): void {
   const count = result.questions.length + result.gaps.length;
-  if (count > recordLimit) context.addIssue({ code: "custom", params: limit,
+  if (count > recordLimit) context.addIssue({ code: "custom", params: limitParams,
     message: `The discovery result has ${count} questions and gaps. The limit is ${recordLimit} together.` });
   const ids = new Set<string>();
   for (const key of ["questions", "gaps"] as const) {
@@ -70,8 +50,8 @@ function checkRecords(result: Pick<DiscoveryResult, "questions" | "gaps">, conte
       ids.add(id);
     });
   }
-  if (!withinTextBudget(result)) context.addIssue({ code: "custom", params: limit,
-    message: `The text values of the discovery result are more than ${textBudget} UTF-8 bytes (4 MiB) together.` });
+  // The budget counts all string values of the value, also those of the fields that the viewer does not read.
+  checkTextBudget(result, context, "discovery result");
 }
 
 export const discoveryResultSchema = z.strictObject({
@@ -94,12 +74,6 @@ const invalid = (code: DiscoveryProblemCode, message: string): DiscoveryCheck =>
 const notDiscovery = "The file is not a discovery result.";
 const reopen = "Open the discovery result of the run that saved this baseline file.";
 
-// An own data field of an unchecked value, without running a getter.
-function field(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-    ? Object.getOwnPropertyDescriptor(value, key)?.value : undefined;
-}
-
 function kindProblem(kind: unknown): DiscoveryCheck | undefined {
   if (kind === "architecture-discovery") return undefined;
   return invalid("invalid-document", typeof kind === "string"
@@ -115,14 +89,7 @@ function versionProblem(version: unknown): DiscoveryCheck | undefined {
     : `The discovery result format version ${version} is unsupported. The viewer opens version 2.`);
 }
 
-function shapeProblem(issue: z.core.$ZodIssue | undefined): DiscoveryCheck {
-  const isLimit = issue?.code === "too_big" || (issue?.code === "custom" && issue.params?.limit === true);
-  const path = issue?.path.map(String).join(".") ?? "";
-  const message = issue?.message ?? "The discovery result does not match its contract.";
-  if (isLimit) return invalid("limit-exceeded", path ? `The discovery result exceeds a limit at ${path}: ${message}` : message);
-  return invalid("invalid-document", path ? `The discovery result is invalid at ${path}: ${message}`
-    : `The discovery result is invalid: ${message}`);
-}
+const shapeProblem = (issue: z.core.$ZodIssue | undefined) => schemaProblem("discovery result", issue);
 
 function bindingProblem({ baselineRef, baselineDigest }: DiscoveryResult, { baseline, sha256 }: DiscoveryBaseline): DiscoveryCheck | undefined {
   if (baselineRef !== baseline.id) return invalid("baseline-mismatch", "The discovery result is for baseline " +
@@ -149,7 +116,7 @@ export type QuestionsAndGapsCheck = { readonly status: "valid" } | Extract<Disco
  */
 export function validateQuestionsAndGaps(input: unknown): QuestionsAndGapsCheck {
   const parsed = questionsAndGapsSchema.safeParse(input);
-  return parsed.success ? { status: "valid" } : shapeProblem(parsed.error.issues[0]) as Extract<DiscoveryCheck, { status: "invalid" }>;
+  return parsed.success ? { status: "valid" } : shapeProblem(parsed.error.issues[0]);
 }
 
 /**
@@ -161,7 +128,7 @@ export function validateQuestionsAndGaps(input: unknown): QuestionsAndGapsCheck 
  * order; a limit refuses the file and never drops a record.
  */
 export function validateDiscoveryResult(input: unknown, saved: DiscoveryBaseline): DiscoveryCheck {
-  const early = kindProblem(field(input, "kind")) ?? versionProblem(field(input, "formatVersion"));
+  const early = kindProblem(ownField(input, "kind")) ?? versionProblem(ownField(input, "formatVersion"));
   if (early) return early;
   const parsed = discoveryResultSchema.safeParse(input);
   if (!parsed.success) return shapeProblem(parsed.error.issues[0]);

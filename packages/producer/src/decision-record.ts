@@ -23,7 +23,7 @@ export interface DecisionRecord {
   value: unknown;
 }
 
-export const decisionFileLimit = 16 * 1024 * 1024;
+const decisionFileLimit = 16 * 1024 * 1024;
 const recordId = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const decisionRecordPath = (id: string): string => `decisions/${id}.yaml`;

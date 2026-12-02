@@ -6,6 +6,9 @@ import type { ICruiseResult } from "dependency-cruiser";
 
 type ImportForm = "runtime" | "type" | "inline-type" | "type-query";
 type Probe = readonly [from: string, to: string, form: ImportForm, rule?: string];
+// A chain for a rule with `reachable`: the first module imports the second, and the second imports the third. The rule
+// rejects the first module, because it reaches the third module through the second.
+type Chain = readonly [from: string, through: string, to: string, rule: string];
 
 const view = "src/architecture/workspace-view.ts";
 const workflow = "src/architecture/load-workflow.ts";
@@ -31,12 +34,24 @@ const analyzerBoundary = "development-analyzers-stay-out-of-app";
 const layoutBoundary = "layout-engine-loads-through-composition";
 const modelBoundary = "baseline-model-imports-no-app-code";
 const modelIndependence = "baseline-model-is-platform-independent";
-const producerStage = "packages/producer/src/stage-6-commands.ts";
+// The save pass (CR-006) stands for a producer command of the pass workflow.
+const producerSave = "packages/producer/src/save-commands.ts";
 const producerCli = "packages/producer/src/cli.ts";
 const producerFiles = "packages/producer/src/duplication-files.mjs";
 const producerCommands = "packages/producer/src/duplication-commands.mjs";
 const producerBoundary = "producer-imports-no-app-code";
 const producerDuplicationBoundary = "producer-duplication-helpers-use-fixed-app-modules";
+// The model passes of the pass workflow (CR-006, ticket C4), the modules that the pass commands share, the check of the
+// frozen model, and the graph modules.
+const componentPass = "packages/producer/src/components-model.ts";
+const interfacePass = "packages/producer/src/interfaces-publication.ts";
+const passAttempt = "packages/producer/src/pass-attempt.ts";
+const frozenModel = "packages/producer/src/frozen-model.ts";
+const callGraph = "packages/producer/src/call-graph.ts";
+const callGraphCommands = "packages/producer/src/call-graph-commands.ts";
+const comparison = "packages/producer/src/comparison-commands.ts";
+const producerChecks = "packages/producer/src/record-checks.ts";
+const passBoundary = "producer-model-passes-use-no-graph-module";
 
 const allowed: readonly Probe[] = [
   ["src/App.tsx", workspace, "runtime"],
@@ -75,13 +90,19 @@ const allowed: readonly Probe[] = [
   [model, "node_modules/zod/index.js", "runtime"],
   [model, modelContracts, "type"],
   ["src/platform/browser-documents.ts", platformContracts, "type"],
-  [producerStage, "node_modules/yaml/index.js", "runtime"],
-  [producerStage, model, "runtime"],
+  [producerSave, "node_modules/yaml/index.js", "runtime"],
+  [producerSave, model, "runtime"],
   [producerCli, modelContracts, "type"],
   [producerFiles, codec, "runtime"],
   [producerFiles, parser, "runtime"],
   [producerCommands, domain, "runtime"],
   [producerCommands, reportCodec, "runtime"],
+  [callGraphCommands, passAttempt, "runtime"],
+  [callGraphCommands, frozenModel, "runtime"],
+  [comparison, frozenModel, "runtime"],
+  [comparison, callGraph, "runtime"],
+  [interfacePass, frozenModel, "runtime"],
+  [componentPass, "packages/producer/src/generated/contracts.ts", "type"],
 ];
 
 const forbidden: readonly Probe[] = [
@@ -134,11 +155,21 @@ const forbidden: readonly Probe[] = [
   ["src/platform/documents.ts", workflow, "type", "platform-does-not-depend-on-workspace"],
   ["src/App.tsx", "node_modules/@tauri-apps/api/index.js", "runtime", "desktop-access-through-adapter"],
   [workspace, "test/support/baseline-fixtures.ts", "type", "no-test-code-in-app"],
-  [producerStage, codec, "runtime", producerBoundary],
-  [producerStage, "src/platform/documents.ts", "runtime", producerBoundary],
+  [producerSave, codec, "runtime", producerBoundary],
+  [producerSave, "src/platform/documents.ts", "runtime", producerBoundary],
   [producerCli, domainContracts, "type", producerBoundary],
   [producerFiles, "src/platform/documents.ts", "runtime", producerDuplicationBoundary],
   [producerCommands, layout, "runtime", producerDuplicationBoundary],
+  [componentPass, callGraph, "runtime", passBoundary],
+  [interfacePass, comparison, "type", passBoundary],
+  [passAttempt, callGraphCommands, "runtime", passBoundary],
+  [frozenModel, callGraph, "type", passBoundary],
+];
+
+// A model pass reaches a graph module through a module that is not a pass module.
+const reached: readonly Chain[] = [
+  ["packages/producer/src/interfaces-surface.ts", producerChecks, "packages/producer/src/call-graph-sites.ts", passBoundary],
+  ["packages/producer/src/components-outline.ts", producerChecks, "packages/producer/src/comparison-leaks.ts", passBoundary],
 ];
 
 function moduleSpecifier(source: string, target: string): string {
@@ -206,7 +237,19 @@ function verifyProbes(report: ICruiseResult, probes: readonly Probe[]): void {
   }
 }
 
-async function checkProbes(repository: string, probes: readonly Probe[]): Promise<void> {
+// Each chain is rejected: the report has a violation of the rule from the first module to the third.
+function verifyChains(report: ICruiseResult, chains: readonly Chain[]): void {
+  for (const [from, through, to, rule] of chains) {
+    const rejected = report.summary.violations.some((violation) => violation.from === from && violation.to === to &&
+      violation.rule.name === rule && violation.rule.severity === "error");
+    if (!rejected) throw new Error(`Expected ${rule} to reject ${from}, which reaches ${to} through ${through}.`);
+  }
+}
+
+async function checkProbes(repository: string, direct: readonly Probe[], chains: readonly Chain[] = []): Promise<void> {
+  // The two imports of a chain are probes without a rule: no rule rejects one of them alone.
+  const probes: readonly Probe[] = [...direct, ...chains.flatMap(([from, through, to]): Probe[] =>
+    [[from, through, "runtime"], [through, to, "runtime"]])];
   const root = await mkdtemp(join(tmpdir(), "choom-dependency-probes-"));
   try {
     await copyFile(join(repository, "tsconfig.json"), join(root, "tsconfig.json"));
@@ -223,6 +266,7 @@ async function checkProbes(repository: string, probes: readonly Probe[]): Promis
     // The JSON reporter uses exit status zero even when a rule rejects an edge.
     const report = JSON.parse(cruise.stdout.toString()) as ICruiseResult;
     verifyProbes(report, probes);
+    verifyChains(report, chains);
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -230,5 +274,5 @@ async function checkProbes(repository: string, probes: readonly Probe[]): Promis
 
 const repository = fileURLToPath(new URL("..", import.meta.url));
 await checkProbes(repository, allowed);
-await checkProbes(repository, forbidden);
-console.log(`Verified ${allowed.length} allowed and ${forbidden.length} forbidden dependency probes.`);
+await checkProbes(repository, forbidden, reached);
+console.log(`Verified ${allowed.length} allowed and ${forbidden.length} forbidden dependency probes, and ${reached.length} chains.`);

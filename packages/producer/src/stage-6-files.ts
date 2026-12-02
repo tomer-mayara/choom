@@ -1,22 +1,14 @@
-import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, realpathSync, rmdirSync,
-  type Stats, unlinkSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
-import { isDeepStrictEqual as same } from 'node:util';
+import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, rmdirSync,
+  type Stats } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { assert, text } from './record-checks.ts';
 
-// The file operations of the Stage 6 helper: bounded reads of canonical regular
-// files that check that a file did not change while it was read, the file set of a
-// folder, new files and folders that an action owns and can remove again, and the
-// publication lock.
-export const maxArtifactBytes = 128 * 1024 * 1024;
-
-// A new file that an action saved, with the identity of the file that it created.
-export interface OwnedFile { path: string; bytes: Buffer; stat: Stats | null }
-// A folder that an action created, with its identity.
-export interface OwnedFolder { path: string; stat: Stats }
-// An inventory record of a snapshot file.
-export interface IndexedFile { path: string; bytes: number; sha256: string }
+// The file operations that the pass commands use: bounded reads of canonical regular
+// files that check that a file did not change while it was read, new folders, and the
+// publication lock. In a run of the six stages, the Stage 6 helper also used this
+// module to list, save and remove the files of an action. The six stages are retired
+// (CR-006, ticket R1), and those operations went with them.
+const maxArtifactBytes = 128 * 1024 * 1024;
 
 export const present = (path: string): boolean => Boolean(lstatSync(path, { throwIfNoEntry: false }));
 
@@ -25,7 +17,7 @@ export function safe(name: unknown): name is string {
     name.split('/').every(part => part && part !== '.' && part !== '..');
 }
 
-export function directory(path: string | undefined): string {
+function directory(path: string | undefined): string {
   assert(isAbsolute(path ?? '') && lstatSync(path as string).isDirectory() && realpathSync(path as string) === path,
     'Expected a canonical directory: ' + path);
   return path as string;
@@ -68,88 +60,10 @@ export function file(root: string, name: unknown, maxBytes = maxArtifactBytes): 
   });
 }
 
-// Checks the size and the digest of an indexed snapshot file without keeping its bytes.
-export function checkIndexedFile(root: string, indexed: IndexedFile): void {
-  readChecked(root, indexed.path, (fd, before) => {
-    assert(before.size === indexed.bytes, 'Indexed size changed: ' + indexed.path);
-    const stream = createHash('sha256');
-    const block = Buffer.allocUnsafe(64 * 1024);
-    let count = 0;
-    for (let length: number; (length = readSync(fd, block, 0, block.length, null)) > 0;) {
-      stream.update(block.subarray(0, length));
-      count += length;
-    }
-    assert(count === indexed.bytes && stream.digest('hex') === indexed.sha256, 'Indexed content changed: ' + indexed.path);
-  });
-}
-
-// The paths of all files below `root`, in path order. A link or another kind of file is refused.
-export function fileNames(root: string, prefix = ''): string[] {
-  return readdirSync(join(root, prefix), { encoding: 'buffer' }).flatMap(bytes => {
-    const name = bytes.toString('utf8');
-    const relative = prefix ? prefix + '/' + name : name;
-    assert(Buffer.from(name).equals(bytes) && safe(relative), 'Invalid saved filename: ' + relative);
-    const path = join(root, relative);
-    const info = lstatSync(path);
-    assert(!info.isSymbolicLink() && realpathSync(path) === path && (info.isFile() || info.isDirectory()), 'Invalid saved path: ' + path);
-    return info.isDirectory() ? fileNames(root, relative) : [relative];
-  }).sort();
-}
-
-export function requireNames(actual: Iterable<string>, expected: Iterable<string>, label: string): void {
-  assert(same([...actual].sort(), [...expected].sort()), 'Unexpected ' + label + ' file set.');
-}
-
-// Saves a new file and records it in `tracked`, so that a failure can remove it again.
-export function saveNew(path: string, bytes: Buffer, tracked: Map<string, OwnedFile>): OwnedFile {
-  const fd = openSync(path, 'wx');
-  const record: OwnedFile = { path, bytes, stat: null };
-  tracked.set(path, record);
-  try {
-    record.stat = fstatSync(fd);
-    writeFileSync(fd, bytes);
-  } finally { closeSync(fd); }
-  assert(stillOwned(record), 'Output changed after writing: ' + path);
-  return record;
-}
-
-// True when the file at the path of the record is still the file that the action
-// created, with the bytes that it wrote.
-export function stillOwned(record: OwnedFile): boolean {
-  const current = lstatSync(record.path, { throwIfNoEntry: false });
-  return current?.isFile() === true && record.stat !== null && current.dev === record.stat.dev && current.ino === record.stat.ino &&
-    file(dirname(record.path), record.path.slice(dirname(record.path).length + 1)).equals(record.bytes);
-}
-
-export function ensureDirectory(path: string, tracked: OwnedFolder[]): string {
-  if (!present(path)) {
-    mkdirSync(path);
-    tracked.push({ path, stat: lstatSync(path) });
-  }
+// A canonical folder at `path`, which the function makes when it is not present.
+export function ensureDirectory(path: string): string {
+  if (!present(path)) mkdirSync(path);
   return directory(path);
-}
-
-// Removes a file that the action still owns. A changed file, or one that cannot be
-// checked, stays and joins the leftovers.
-export function removeOwned(record: OwnedFile, leftovers: string[]): void {
-  try {
-    if (!present(record.path)) return;
-    if (stillOwned(record)) unlinkSync(record.path);
-    else leftovers.push(record.path);
-  } catch { leftovers.push(record.path); }
-}
-
-// Removes the created folders, the last one first. A folder that is not empty, or
-// that another folder replaced, stays and joins the leftovers.
-export function removeOwnedDirectories(directories: OwnedFolder[], leftovers: string[]): void {
-  for (const { path, stat } of [...directories].reverse()) {
-    try {
-      const current = lstatSync(path, { throwIfNoEntry: false });
-      if (!current) continue;
-      if (current.isDirectory() && stat.dev === current.dev && stat.ino === current.ino) rmdirSync(path);
-      else leftovers.push(path);
-    } catch { leftovers.push(path); }
-  }
 }
 
 // Runs `invoke` while it holds the publication lock, a folder that only one

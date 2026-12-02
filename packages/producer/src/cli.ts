@@ -18,19 +18,14 @@ export interface HelperCall {
 
 export const producerCommands: ReadonlyMap<string, ProducerCommand> = new Map([
   ["stage-1", { helper: "stage-1-commands.ts", use: "Capture the snapshot and review its settings." }],
-  ["stage-2", { helper: "stage-2-commands.ts", use: "Run the entry analysis." }],
-  ["stage-2-consolidate", { helper: "stage-2-consolidate-inputs.ts", use: "Merge earlier per-attempt Knip inputs into the shared input." }],
-  ["stage-3", { helper: "stage-3-commands.ts", use: "Run the loading, symbol and text search, and list the exports of a file." }],
-  ["stage-3-finish", { helper: "stage-3-finish.ts", use: "Save or verify the Stage 3 review." }],
-  ["stage-4", { helper: "stage-4-commands.ts", use: "Prepare the component recovery and its dependency graph." }],
-  ["stage-4-inspect", { helper: "stage-4-inspect.ts", use: "Collect the Stage 4 source evidence, excerpts and references." }],
-  ["stage-4-5-publish", { helper: "stage-4-5-publish.ts", use: "Check, publish or verify a Stage 4 or Stage 5 review." }],
-  ["stage-5", { helper: "stage-5-commands.ts", use: "Collect and review the remaining code." }],
-  ["stage-6", { helper: "stage-6-commands.ts", use: "Save and verify the fixed baseline and discovery result." }],
+  ["components", { helper: "components-commands.ts", use: "Start a component pass attempt, save the outline and the scope list of the source files, the prompt of the worker and each read and search, check the packet of the worker, and publish and verify the component pass." }],
+  ["interfaces", { helper: "interfaces-commands.ts", use: "Start an interface pass attempt, save the surface inventory of the components, the prompt of the worker and each read and search, check the packet of the worker, publish the interface pass and freeze the model, and verify the interface pass." }],
+  ["call-graph", { helper: "call-graph-commands.ts", use: "Start a call graph pass attempt on a run with a frozen model, save the call graph of the source files, and publish and verify the call graph." }],
+  ["comparison", { helper: "comparison-commands.ts", use: "Start a comparison attempt on a run with a frozen model and a published call graph, save the comparison of the call graph with the frozen model, the review list of the leak groups, the prompt of the worker and each read and search, check the packet of the worker, and publish and verify the comparison with its leak review." }],
+  ["save", { helper: "save-commands.ts", use: "Start a save attempt on a run with a published comparison, save the candidates of the fixed baseline, the fixed discovery result and the fixed findings record from the records of the run, and publish and verify the fixed files." }],
   ["baseline", { helper: "baseline-commands.ts", use: "Record human decisions about the published baseline of a run, and make the next version." }],
   ["duplication", { helper: "duplication-commands.mjs", use: "Run the separate duplication assessment." }],
   ["recover-capture", { helper: "recover-capture.ts", use: "Recover inputs from a damaged earlier capture." }],
-  ["inventory-view", { helper: "inventory-view.py", use: "Prepare, verify or consolidate inventory-only input copies." }],
 ]);
 
 const helperFolder = fileURLToPath(new URL(".", import.meta.url));
@@ -57,9 +52,10 @@ export function usage(): string {
     "Commands:",
     ...lines,
     "",
-    "Each stage action after Stage 1 start first checks that the producer code is",
-    "the code that started the run. The stage cookbooks in docs/design/app-a give",
-    "each command.",
+    "Each Stage 1 action after start and each pass action first checks that the",
+    "producer code is the code that started the run. A pass action then checks",
+    "that the run uses the pass workflow. The cookbooks and the pass records in",
+    "docs/design/app-a give each command.",
     "",
   ].join("\n");
 }

@@ -78,7 +78,7 @@ describe("Stage 1 capture, settings and save", () => {
 
       const finish = stageOne(run, "finish", reviewFolder(run));
       expectSuccess(finish);
-      expect(finish.stdout).toBe("Stage 1 saved. Run verify, then continue to Stage 2.\n");
+      expect(finish.stdout).toBe("Stage 1 saved. Run verify, then continue to the component pass.\n");
       const verify = stageOne(run, "verify");
       expectSuccess(verify);
       expect(JSON.parse(verify.stdout)).toMatchObject({ status: "stage1-inputs-verified", files: 10, writes: [] });

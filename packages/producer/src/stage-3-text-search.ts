@@ -1,28 +1,35 @@
 import type { RipgrepRun } from './ripgrep.ts';
 import { assert, type Fields, hash, object } from './record-checks.ts';
 import { captureExclusionRules } from './stage-1-exclusions.ts';
-import { checkIndexedSource, type IndexedFile, type RegisteredArtifact, safePath, type StageState } from './stage-3-inputs.ts';
+import { type IndexedFile, type RegisteredArtifact, safePath } from './stage-3-inputs.ts';
 
-// The Stage 3 text search: ripgrep searches the text of the saved snapshot, and the
-// helper saves one tool-call record for each search. The record names the query,
-// the ripgrep version and arguments, the searched scope, the limits, the outcome,
-// the matches and the digests of the raw output, as the design asks for each
-// tool-call record. A search with no match records its scope in the same way.
+// The text search of the saved snapshot: ripgrep searches the text of the snapshot.
+// The search action of a pass command (pass-reads.ts) takes the query, the arguments,
+// the scope, the limits, the outcome and the notes from this module, and saves a record
+// of each search. A search with no match records its scope in the same way. In a run of
+// the six stages, the Stage 3 helper also saved one tool-call record for each search,
+// with the digests of the raw output. The six stages are retired (CR-006, ticket R1),
+// and that record went with them.
 export interface TextQuery { text: string; kind: 'fixed-string' | 'pattern' }
-export interface TextMatch { path: string; sha256: string; line: number; text: string; truncated: boolean; validUtf8: boolean }
+interface TextMatch { path: string; sha256: string; line: number; text: string; truncated: boolean; validUtf8: boolean }
 export interface TextSearch { matches: TextMatch[]; matchedLines: number; searchedFiles: number; filesAtMatchLimit: string[] }
 export type TextSearchOutcome = 'match' | 'no-match' | 'truncated';
-// The tool fields that Stage 3 start records in its tool versions.
+// The fields that record the ripgrep program: its version, its path and its SHA-256.
 export interface RipgrepTool { version: string; program: string; sha256: string }
 export interface CaptureExclusions { ref: string; path: string; sha256: string; rules: string[] }
-export interface SearchScope {
-  root: unknown; inventoryRef: unknown; indexedRegularFiles: number; searchedFiles: number; symbolicLinks: number;
+export interface SearchScope<Root = unknown, Ref = unknown> {
+  root: Root; inventoryRef: Ref; indexedRegularFiles: number; searchedFiles: number; symbolicLinks: number;
   captureExclusions: CaptureExclusions;
 }
-export interface TextSearchInput {
-  attemptId: string; snapshotRef: unknown; query: TextQuery; tool: RipgrepTool; args: string[]; exitCode: number | null;
-  scope: SearchScope; search: TextSearch; output: { stdout: string; stdoutSha256: string; stderr: string; stderrSha256: string };
+// The snapshot that a search covers: the root and the inventory that run.yaml names, the
+// files of the inventory, and the check that an indexed regular file still has its
+// inventory size and digest.
+interface SearchedSnapshot<Root, Ref> extends Pick<SearchScope<Root, Ref>, 'root' | 'inventoryRef'> {
+  files: ReadonlyMap<string, IndexedFile>;
+  check(file: IndexedFile): void;
 }
+// The ripgrep call and the result of one search.
+interface SearchCall<Scope> { tool: RipgrepTool; args: string[]; exitCode: number | null; scope: Scope; search: TextSearch }
 interface RipgrepMessage { type: string; data: Fields }
 
 // The bounds of one search. ripgrep stops each file at maxMatchesPerFile matching
@@ -147,10 +154,10 @@ export function ripgrepResult(run: RipgrepRun, root: string, files: ReadonlyMap<
   return search;
 }
 
-// The capture exclusion rules that run.yaml names and Stage 1 registered.
-export function captureExclusions(state: StageState): CaptureExclusions {
-  const path = state.snapshotRecord.exclusions;
-  const records = [...state.artifacts.values()].filter(record => record.path === path);
+// The capture exclusion rules that run.yaml names in snapshot.exclusions (`path`) and
+// that Stage 1 registered: the one registered artifact with that path.
+export function captureExclusions(path: unknown, artifacts: Iterable<RegisteredArtifact>): CaptureExclusions {
+  const records = [...artifacts].filter(record => record.path === path);
   assert(safePath(path) && records.length === 1, 'The run names no registered capture exclusion rules (snapshot.exclusions in run.yaml).');
   const record = records[0] as RegisteredArtifact;
   return { ref: record.ref, path, sha256: hash(record.bytes), rules: captureExclusionRules(record.bytes.toString('utf8')) };
@@ -158,13 +165,14 @@ export function captureExclusions(state: StageState): CaptureExclusions {
 
 // The searched scope. ripgrep must have searched as many files as the inventory
 // lists, and each indexed file must still have its inventory digest after the search.
-export function searchScope(state: StageState, searchedFiles: number, exclusions: CaptureExclusions): SearchScope {
-  const regular = [...state.files.values()].filter(file => file.kind === 'file');
+export function searchScope<Root, Ref>(snapshot: SearchedSnapshot<Root, Ref>, searchedFiles: number,
+  exclusions: CaptureExclusions): SearchScope<Root, Ref> {
+  const regular = [...snapshot.files.values()].filter(file => file.kind === 'file');
   assert(searchedFiles === regular.length, 'Ripgrep searched ' + searchedFiles + ' files, but the inventory lists ' +
     regular.length + ' regular files. The snapshot does not match its inventory.');
-  for (const file of regular) checkIndexedSource(state, file.path);
-  return { root: state.snapshotRecord.root, inventoryRef: state.facts.inventoryRef, indexedRegularFiles: regular.length,
-    searchedFiles, symbolicLinks: state.files.size - regular.length, captureExclusions: exclusions };
+  for (const file of regular) snapshot.check(file);
+  return { root: snapshot.root, inventoryRef: snapshot.inventoryRef, indexedRegularFiles: regular.length,
+    searchedFiles, symbolicLinks: snapshot.files.size - regular.length, captureExclusions: exclusions };
 }
 
 const { maxMatchesPerFile, maxMatches, maxLineCodeUnits } = textSearchLimits;
@@ -185,13 +193,13 @@ export const textSearchNotes = [
   'A no-match outcome covers only this query and this scope. A text match is not a resolved reference, an import or a use.',
 ];
 
-// The tool-call record of one search.
-export function textSearchRecord({ attemptId, snapshotRef, query, tool, args, exitCode, scope, search, output }:
-TextSearchInput): Fields {
+// The fields of the pass record of a search, in the order of the record: the ripgrep
+// call, the scope, the limits and the matches. The Stage 3 record of a run of the six
+// stages had the same fields in the same order.
+export function searchFields<Scope>({ tool, args, exitCode, scope, search }: SearchCall<Scope>) {
   return {
-    formatVersion: 1, attemptId, snapshotRef, status: 'completed', outcome: searchOutcome(search), query,
-    tool: { name: 'ripgrep', ...tool, arguments: args, removedEnvironment: ['RIPGREP_CONFIG_PATH'], exitCode },
+    tool: { name: 'ripgrep' as const, ...tool, arguments: args, removedEnvironment: ['RIPGREP_CONFIG_PATH'], exitCode },
     scope, limits: textSearchLimits, matchedLines: search.matchedLines, matches: search.matches,
-    filesAtMatchLimit: search.filesAtMatchLimit, output, notes: textSearchNotes,
+    filesAtMatchLimit: search.filesAtMatchLimit,
   };
 }

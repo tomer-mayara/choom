@@ -205,7 +205,7 @@ function readConfigs(snapshot: SnapshotFileSystem, ts: SettingsTools['ts'], extr
 }
 
 // The gap of a snapshot without project settings. Stage 1 finish adds it to the discovery gaps.
-export function noProjectSettingsGap(snapshotId: string, profile: ParsingProfile): SettingsGap {
+function noProjectSettingsGap(snapshotId: string, profile: ParsingProfile): SettingsGap {
   return { kind: 'no-project-settings', subjectRefs: [snapshotId], reason: 'No project settings were found. ' +
     'The snapshot has no tsconfig*.json or jsconfig*.json file, and the operator named no extra compiler settings. ' +
     `The source is parsed with the named Choom parsing profile ${profile.id}. ` +

@@ -1,6 +1,7 @@
 # Appendix A, stage 1: inventory files and project settings
 
-Start with [start-here.md](start-here.md). This stage captures a selected repository,
+Start with [start-here.md](start-here.md), the guide of the pass workflow. The
+workflow starts with this stage. This stage captures a selected repository,
 records its files and settings, and asks the LLM to review roles and missing inputs.
 It produces an empty baseline and an initial discovery draft. It does not find
 components or report smells.
@@ -12,6 +13,9 @@ components or report smells.
 - [3. Collect settings](#3-collect-settings)
 - [4. Request the LLM review](#4-request-the-llm-review)
 - [5. Save and verify](#5-save-and-verify)
+- [Choose source ranges](#choose-source-ranges)
+- [Review before finish](#review-before-finish)
+- [Record a correction](#record-a-correction)
 - [Settings collector](#settings-collector)
 - [Recovery from a damaged older capture](#recovery-from-a-damaged-older-capture)
 
@@ -22,7 +26,7 @@ Node and Bun dependencies as described in [repository setup](../../../README.md#
 Stage 1 also uses `rsync`, and Git when the target is in a Git repository.
 Install only the trusted checkout's tooling; do not install dependencies in a
 separate target repository or the saved snapshot.
-Later stages use Python 3 and a local Docker engine; see the start guide.
+The passes after Stage 1 need no Docker engine and no Python.
 
 Set these variables to your own values. The parent of `CHOOM_WORK` must exist.
 Prefer a new working folder outside both the target and the tool checkout. If
@@ -48,12 +52,15 @@ Use a nonblank key of at most 4096 UTF-8 bytes. Stage 1 preserves its exact text
 The helper validates and freezes the reference bytes in the run. Without either
 input it creates a new key. Capture test inputs alongside production files.
 
-To select the workflow of the run, set `CHOOM_WORKFLOW` before start: `passes` for
-the [pass workflow](../../change-requests/CR-006-component-passes-and-leak-findings.md#the-pass-workflow),
-or `stages` for the six stages. Without this variable, the run uses the six stages.
-Start refuses a different value, and a command of one workflow refuses a run of the
-other workflow. The pass commands after Stage 1 do not exist yet. Until CR-006 adds
-them, select `passes` only for the work on that change request.
+Leave `CHOOM_WORKFLOW` unset: the run then uses the [pass workflow](start-here.md).
+The value `passes` gives the same result. Start refuses the value `stages` before
+it makes the run folder:
+
+```text
+The six stages are retired (ticket R1 of CR-006). Leave CHOOM_WORKFLOW unset for the pass workflow.
+```
+
+It refuses each other value too. A pass command refuses a run of the six stages.
 
 Run one command at a time and stop on an error. The helper creates the folder;
 do not create it first. Keep the tool checkout unchanged for this run. It saves
@@ -61,7 +68,7 @@ the producer code record `evidence/producer.json`, this cookbook as a record, to
 versions, IDs and a command log. The record holds the producer version, the Git
 commit when there is one, and a digest of the producer code; see the
 [record format](record-format.md#producer-code-record). Run the helpers from the
-trusted checkout for every action of every stage. Each later action first compares
+trusted checkout for every action of Stage 1 and of each pass. Each later action first compares
 the code in the checkout with the record. If the code changed, the action stops
 before it reads or writes the run. Continue with the recorded producer version, or
 start a new run.
@@ -73,8 +80,8 @@ The conservative starting rules exclude dot-prefixed directories, dependencies,
 common credential files, and listed root build/report folders. They define a
 starting scope, not a secret scanner. Review this choice before capture: `.github`
 can contain CI entries, and `.habit-hooks` can contain configuration imported by
-captured files. Keeping the `.*/` rule makes those inputs unavailable to later
-stages. Record the decision, affected paths and expected evidence gaps in the
+captured files. Keeping the `.*/` rule makes those inputs unavailable to the later
+passes. Record the decision, affected paths and expected evidence gaps in the
 scope notes, even when you keep the defaults.
 
 The helper passes this file to `rsync --exclude-from`; it has no separate
@@ -109,7 +116,7 @@ The helper copies selected files with `rsync`, then performs a checksum dry-run
 comparison. It stops on differences or unsupported filesystem items. An empty
 comparison does not prove atomic capture. The saved manifest keeps that limit.
 The helper then writes the inventory and `inventory.mjs`, a record of the code
-that lists the snapshot. Later stages do not run this file.
+that lists the snapshot. No later action runs this file.
 All later analysis reads the saved snapshot. It includes local and untracked
 files that pass the explicit exclusions; Git ignore rules do not define scope.
 
@@ -159,8 +166,8 @@ names the Choom parsing profile `choom-default-v1` in `parsingProfile`, with the
 profile's options and its assumptions in plain text. `gaps` then has a
 `no-project-settings` gap. `finish` adds each gap of the settings record to the
 discovery gaps (see section 5); the review does not copy it. The profile's options
-are Choom assumptions, not settings of the project. Later stages parse the source
-with them. A snapshot with any configuration, also one that does not parse, uses
+are Choom assumptions, not settings of the project. The later passes parse the
+source with them. A snapshot with any configuration, also one that does not parse, uses
 no profile: `parsingProfile` is `null`. The
 [record format](record-format.md#settings-record) gives the fields.
 
@@ -204,8 +211,8 @@ its contents were inspected. Follow the team's model-provider data policy.
 Use bounded views with exact IDs and pointers. If displayed output is truncated,
 request the missing portion before citing it and record the supplied-input limit.
 
-Follow [Choose source ranges](start-here.md#choose-source-ranges) to check the
-saved file's line count. Collect the requested path and range with:
+Follow [Choose source ranges](#choose-source-ranges) to check the saved file's
+line count. Collect the requested path and range with:
 
 ```sh
 node "$CHOOM_TOOLS/packages/producer/src/cli.ts" stage-1 excerpt \
@@ -258,9 +265,15 @@ paths, retaining prior extra paths.
 
 Assign supported roles with exact file/directory selectors: source, tests,
 generated, configuration, documentation, or unknown. Several roles may apply.
+A selector is the exact path of a file or of a folder, such as lib/ or lib. It is
+text, not a pattern: lib/** selects no file, and Stage 1 finish refuses a
+selector that selects no file of the inventory: "The selector lib/** of the role
+record 2 selects no file of the inventory." Give the role tests to test code
+in a source folder, such as a file that imports a test runner.
 For each selector add useReview with unitScope, basis, uses, evidenceRefs and limits.
 Record each observed use as {role, evidenceRefs}. Use production, test, development,
-build, ci, benchmark, example, environment or unknown. unitScope can also be mixed.
+build, ci, benchmark, example, environment or unknown. unitScope can also be mixed:
+then the uses have production and at least one role other than production and unknown.
 A single test registration establishes a test use. Set unitScope to unknown if
 production use has not been checked. Set an exclusive non-production scope only
 with a declaration or a complete review of the selector's uses. Cite the actual
@@ -287,14 +300,13 @@ llmReview: recorded
 
 Each question or gap has 1 to 100 subjectRefs and at least one evidenceRef. A text
 or reason has at most 16 KiB of UTF-8, and an ID, a kind or a reference at most
-4 KiB. Use at most 5,000 questions and gaps together. Later stages keep each
+4 KiB. Use at most 5,000 questions and gaps together. The later passes keep each
 question and gap unchanged, and the viewer cannot open a record over these limits.
 Each subjectRef names a file of the snapshot, a folder of the snapshot written as
 <folder>/** (such as src/billing/**), the snapshot ID, or another question or
 gap. A missing input is not a
 snapshot file: name the file that refers to it, or the snapshot ID, and give the
-missing path in the reason. Stage 1 finish refuses any other subject, and so do
-Stages 4 to 6.
+missing path in the reason. Stage 1 finish refuses any other subject.
 
 Only supplied excerpts you actually inspected go in reviewedFiles. Copy each
 excerpt's exact source ID, snapshot ID, path, digest and saved range; never invent
@@ -327,7 +339,11 @@ Do not claim a file was read just because its inventory entry was supplied.
 
 Also save `llm-prompt.md` (the filled prompt and evidence IDs),
 `llm-response.md` (the complete visible final response), and `llm-call.yaml`
-with these fields:
+with these fields. `finish` refuses a response that does not hold the complete
+review.yaml. When the worker wrote review.yaml as a file, as a worker of the pass
+workflow does, save its last message and then the review.yaml text in
+`llm-response.md`. Stage 1 has no `check` action: `finish` is the first check of
+the review.
 
 ```yaml
 provider: unknown
@@ -350,8 +366,8 @@ cannot reconstruct the actual model input or prove the review's meaning.
 
 ## 5. Save and verify
 
-Apply the [review before publication](start-here.md#review-before-publication)
-guidance to the complete packet. Check role claims, missing inputs,
+Apply the [review before finish](#review-before-finish) to the complete packet.
+Check role claims, missing inputs,
 supplied-evidence limits and exact inspected ranges against the saved evidence.
 The review does not copy the gaps of the settings record and the Git identity
 record: `finish` adds them.
@@ -375,10 +391,10 @@ settings record, such as `settings-001#/gaps/0`. After them, it adds the
 available, as `s1-git-identity-gap-001` with `git-identity-001#/gaps/0` as
 evidence. `finish` refuses a review question or gap with one of these IDs, and a
 Git identity record that is not valid. It also refuses a question or gap with the
-baseline ID (`CHOOM_BASELINE_ID`): Stages 4 to 6 reserve that ID for the fixed
-baseline, and later stages keep each question and gap unchanged.
+baseline ID (`CHOOM_BASELINE_ID`): the save pass saves the fixed baseline under
+that ID, and the later passes keep each question and gap unchanged.
 For the same reason it refuses a question or gap when one of its subjects names
-nothing of the run, as Stages 4 to 6 do. At Stage 1 a subject names a file of the
+nothing of the run. At Stage 1 a subject names a file of the
 snapshot, a folder of the snapshot written as `<folder>/**`, or the snapshot ID.
 It can also name a question or gap of the review, or a gap that `finish` adds. No
 entry candidate or baseline item exists yet. The message names the subject and
@@ -393,7 +409,7 @@ It saves `evidence/stage1-discovery.yaml` as `discovery-001`; mutable root draft
 are never registered as immutable evidence. `run.yaml` has the
 [run summary](record-format.md#run-summary). It gives the file count and names
 `review-001` for the reviewed source ranges. It counts the questions and gaps of
-`discovery-001`. `progress` has the state of each stage.
+`discovery-001`. `progress` records that Stage 1 is complete.
 
 `verify` is read-only. Expected: `stage1-inputs-verified`, with the run/snapshot IDs,
 artifact count and inventory count. It also derives the gaps again from the saved
@@ -405,16 +421,92 @@ the supplied evidence.
 After success, do not change the snapshot or registered evidence. The run remains
 `in-progress`, with `inventory: complete` and `baselineRecovery: pending`.
 `baseline.yaml` has empty components, interfaces, resources and rules.
-`discovery.yaml` has the run reference, questions and gaps; later-stage references
-remain absent. Continue to [stage 2](step-2-cookbook.md).
+`discovery.yaml` has the run reference, questions and gaps; the references of the
+later passes remain absent. Then go back to [start-here.md](start-here.md) and
+continue with the [component pass](components-cookbook.md).
 
 If `finish` rejects an analysis before copying output, save a corrected review
 packet in a new folder and retry. If it leaves partial output, preserve that run
 and investigate the error before recovery. Do not overwrite registered records
 or blindly restore earlier drafts.
-For a correction found after publication, follow the correction guidance in
-[start here](start-here.md#record-a-correction); do not edit saved evidence or
+For a correction found after publication, follow
+[Record a correction](#record-a-correction); do not edit saved evidence or
 rerun `finish`.
+
+## Choose source ranges
+
+Before you ask for an excerpt, find the number of lines of the file. Do not guess
+an end line from an example.
+
+1. Use `totalLines` of a saved excerpt with the same path and digest.
+2. If no excerpt gives the count, read the snapshot file with a read-only query:
+   - Use the inventory of the successful capture. Check the type, the size and
+     the SHA-256 of the file against it.
+   - Read no live or excluded file, and no file over the 2 MiB limit of
+     `excerpt`.
+   - Decode the bytes as strict UTF-8, and keep a byte order mark.
+   - Count the lines as `excerpt` does. Split the text at CRLF, CR or LF. Remove
+     one empty part after a final line ending. Empty text has zero lines.
+   - Return only the path, the digest and the count.
+
+   The query reads bytes for this metadata only. It is not a source inspection,
+   and it makes no source record.
+3. Select an inclusive range of the saved file: at most 300 lines and 100 KiB of
+   numbered text. Run `stage-1 excerpt`, then read the numbered text. Copy its
+   source ID, snapshot ID, path, digest and exact saved range into
+   `reviewedFiles` only after you read it.
+
+Divide a large request into small ranges with one purpose each. Keep each omitted
+or cut input visible in the limits. If the query finds a missing or changed file,
+stop. Restore the exact file from a verified copy, or make a new run. Do not use
+a smaller range to go around the problem.
+
+## Review before finish
+
+`stage-1 finish` saves the packet, so review the complete packet before it. The
+manager makes this decision within the authorization of the run. For a large
+packet, you can review the data files when they are ready. Keep these drafts
+outside the run. The complete final packet still needs a review.
+
+- Compare a sample of the role claims with the exact ranges that the worker
+  read. Check each selector against the inventory.
+- Name the omitted ranges or areas that limit a conclusion.
+- Read the status and the limits of each tool record. A command that succeeds
+  can save a partial result, such as a configuration that does not parse or Git
+  evidence that is not available.
+- Check that the saved LLM response holds only the visible answer and that the
+  call record has `hiddenReasoning: not-saved`. Do not save hidden reasoning.
+
+Correct each problem before `finish`, and keep each corrected response apart from
+the earlier response. After `finish`, check that the copies in `evidence/` have
+the bytes of the approved packet. Check the run summary in `run.yaml`, then run
+`verify`. A review of the meaning is separate from `verify`, which only reads the
+saved state. `finish` writes records.
+
+## Record a correction
+
+Before `finish`, correct the packet outside the run and its complete visible
+response. Then repeat the review. Correct an error of a helper in the trusted
+tools, for a new run. Do not edit a saved file or the producer code record to make
+a digest pass.
+
+After `finish`, you can record a small error of an explanation in `run-notes.md`
+at the run root. Keep this file outside the attempt folders and the artifact
+registry. Give:
+
+- the date and the reviewer, and the run and snapshot IDs;
+- the artifact ID, the relative path, the exact field or JSON Pointer, and the
+  SHA-256 of the file. For `run.yaml`, give its path and its digest, because the
+  registry does not register the manifest;
+- the original statement, the corrected explanation, the supporting records and
+  the effect on the reading of the result.
+
+The note helps a reader. No check applies it, and it cannot change a recorded
+fact, a missing input or a failed check. No helper opens a saved Stage 1 again.
+A change of a role, a question, a gap or the evidence needs a new run. Keep the
+earlier run. If the new capture uses the earlier snapshot as its source, keep its
+exclusions and capture limits in the new scope notes. Do not change an old digest
+to force a retry.
 
 ## Settings collector
 
@@ -445,8 +537,8 @@ checkout, as `settings` does. It saves no copy of the collector in the new run:
 SHA-256 in `collectorSha256`. Review its capture receipt before further
 work. Its historical layout requires a separately reviewed stage 1 publication;
 the new driver above does not claim to resume that legacy layout automatically.
-The recovery saves no producer code record, so the stage helpers refuse to
-continue its run. It also saves no Git identity record, because it never reads
+The recovery saves no producer code record, so the Stage 1 and pass helpers refuse
+to continue its run. It also saves no Git identity record, because it never reads
 the live repository. The Git identity record of the earlier run, if it has one,
 stays in that run.
 For a new third-party run, use the normal capture flow in this cookbook.

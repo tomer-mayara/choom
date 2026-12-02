@@ -2,86 +2,16 @@
 
 import type * as ChoomBaselineModel from "@choom/baseline-model/contracts";
 
-export interface BehaviorEntryCallRule {
-  id: behaviorEntryRuleId;
-  version: behaviorEntryRuleVersion;
-  library: behaviorEntryText;
-  entryKind: behaviorEntryKind;
-  kind: "call";
-  importName: behaviorEntryModuleName;
-  callPath: behaviorEntryCallPath;
-  nameArgument: behaviorEntryArgument | null;
-  handlerArgument: behaviorEntryArgument | "last" | null;
-  nameCall?: behaviorEntryNameCall;
-  sameValueMethods?: Array<behaviorEntryMethodName>;
-}
-
-export interface BehaviorEntryPackageBinRule {
-  id: behaviorEntryRuleId;
-  version: behaviorEntryRuleVersion;
-  library: behaviorEntryText;
-  entryKind: behaviorEntryKind;
-  kind: "package-bin";
-}
-
-export type BehaviorEntryRule = BehaviorEntryCallRule | BehaviorEntrySettingsLiteralRule | BehaviorEntryPackageBinRule;
-
-export interface BehaviorEntryRuleList {
-  formatVersion: 1;
-  rules: Array<BehaviorEntryRule>;
-}
-
-export interface BehaviorEntrySettingsLiteralRule {
-  id: behaviorEntryRuleId;
-  version: behaviorEntryRuleVersion;
-  library: behaviorEntryText;
-  entryKind: behaviorEntryKind;
-  kind: "settings-literal";
-  fileGlob: behaviorEntryFileGlob;
-  propertyPath: behaviorEntryPropertyPath;
-}
-
-export interface CandidateKnipClaim {
-  mode: "normal" | "production";
-  receiptRef: string;
-  outcome: "unknown" | "reported";
-}
+export type * from "./call-graph-records";
 
 export interface FrozenBaselineReference {
   artifactRef: "reference-baseline-001";
   sha256: ChoomBaselineModel.baselineSourceDigest;
 }
 
-export type InspectionClue = RegistrationClue | UnresolvedLoaderClue;
-
-export interface RegistrationClue {
-  kind: "registration";
-  operation: string;
-  context: ChoomBaselineModel.BoundaryRole;
-  sourceRef: string;
-}
-
 export interface RequiredGaps {
   formatVersion: 1;
   gaps: Array<ChoomBaselineModel.DiscoveryGap>;
-}
-
-export interface ResourceAccessRule {
-  id: behaviorEntryRuleId;
-  version: behaviorEntryRuleVersion;
-  library: behaviorEntryText;
-  resourceKind: resourceAccessKind;
-  operation: resourceAccessOperation;
-  importName: behaviorEntryModuleName;
-  callPath: behaviorEntryCallPath;
-  typePath: resourceAccessTypePath | null;
-  nameCall: resourceAccessCall;
-  nameArgument: behaviorEntryArgument;
-}
-
-export interface ResourceAccessRuleList {
-  formatVersion: 1;
-  rules: Array<ResourceAccessRule>;
 }
 
 export interface ReviewedRoleUse {
@@ -111,10 +41,21 @@ export interface RunManifest {
   progress: RunProgress;
   snapshot: RunSnapshot;
   coverage: RunCoverage;
+  passes?: RunPasses;
   artifacts: Record<string, RunArtifact>;
   baselineRef?: ChoomBaselineModel.baselineId;
   discoveryRef?: string;
   completedAt?: string;
+  findingsRef?: string;
+  reportRef?: string;
+}
+
+export interface RunPasses {
+  components?: RunPublishedPass;
+  interfaces?: RunPublishedPass;
+  callGraph?: RunPublishedPass;
+  comparison?: RunPublishedPass;
+  save?: RunPublishedPass;
 }
 
 export interface RunProgress {
@@ -124,11 +65,20 @@ export interface RunProgress {
   componentRecovery?: "complete";
   remainingCode?: "complete";
   baselineRecovery: "pending" | "complete";
+  components?: "complete";
+  interfaces?: "complete";
+  callGraph?: "complete";
+  comparison?: "complete";
 }
 
 export interface RunProject {
   projectKey: ChoomBaselineModel.baselineText;
   referenceBaseline: FrozenBaselineReference | null;
+}
+
+export interface RunPublishedPass {
+  attemptRef: string;
+  recordRef: string;
 }
 
 export interface RunSnapshot {
@@ -142,6 +92,98 @@ export interface RunSnapshot {
   capturedAt: string;
 }
 
+export interface SaveAccessNumbers {
+  leakSites: SaveKept;
+  useGroups: SaveKept;
+  unownedUses: SaveKept;
+  mergedSites: number;
+}
+
+export interface SaveBaselineNumbers {
+  id: string;
+  components: number;
+  interfaces: number;
+  entries: number;
+  documentedEntries: number;
+  publicOperations: number;
+  privateOperations: number;
+  units: number;
+  accesses: SaveAccessNumbers;
+  sourceNotes: number;
+  reviewBytes: number;
+}
+
+export interface SaveCandidate {
+  kind: "baseline" | "discovery" | "findings" | "report";
+  name: string;
+  fixedPath: string;
+  sha256: string;
+}
+
+export interface SaveDiscoveryNumbers {
+  questions: number;
+  gaps: number;
+  madeQuestions: number;
+  madeGaps: number;
+}
+
+export interface SaveFindingsNumbers {
+  leakGroups: number;
+  splitCandidates: number;
+  proposals: number;
+}
+
+export interface SaveFinish {
+  formatVersion: 1;
+  attemptId: string;
+  completedAt: string;
+  fixed: Array<SaveFixedFile>;
+}
+
+export interface SaveFixedFile {
+  kind: "baseline" | "discovery" | "findings" | "report";
+  ref: string;
+  path: string;
+  sha256: string;
+}
+
+export interface SaveInput {
+  kind: "stage-1-inputs" | "stage-1-discovery" | "inventory" | "model-freeze" | "component-model" | "scope-list" | "surface-inventory" | "interface-model" | "call-graph" | "comparison" | "leak-review" | "read-record";
+  ref: string;
+  sha256: string;
+}
+
+export interface SaveKept {
+  kept: number;
+  total: number;
+}
+
+export interface SaveNotAssessed {
+  formatVersion: 1;
+  attemptId: string;
+  snapshotRef: string;
+  entryAnalysis: SaveNotAssessedFact;
+  resourceAccess: SaveNotAssessedFact;
+  limits: Array<string>;
+}
+
+export interface SaveNotAssessedFact {
+  status: "not-assessed";
+  reason: string;
+}
+
+export interface SaveRecord {
+  formatVersion: 1;
+  attemptId: string;
+  snapshotRef: string;
+  inputs: Array<SaveInput>;
+  candidates: Array<SaveCandidate>;
+  baseline: SaveBaselineNumbers;
+  discovery: SaveDiscoveryNumbers;
+  findings: SaveFindingsNumbers;
+  limits: Array<string>;
+}
+
 export interface UnitUseReview {
   unitScope: ChoomBaselineModel.BoundaryRole | "mixed";
   basis: "declaration" | "complete-review" | "partial-review";
@@ -149,42 +191,3 @@ export interface UnitUseReview {
   evidenceRefs: Array<string>;
   limits: Array<string>;
 }
-
-export interface UnresolvedLoaderClue {
-  kind: "unresolved-loader";
-  context: "unknown";
-  sourceRef: string;
-  matchRef: string;
-  expression: string;
-  missingBinding: string;
-}
-
-export type behaviorEntryArgument = number;
-
-export type behaviorEntryCallPath = string;
-
-export type behaviorEntryFileGlob = string;
-
-export type behaviorEntryKind = string;
-
-export type behaviorEntryMethodName = string;
-
-export type behaviorEntryModuleName = string;
-
-export type behaviorEntryNameCall = number;
-
-export type behaviorEntryPropertyPath = string;
-
-export type behaviorEntryRuleId = string;
-
-export type behaviorEntryRuleVersion = number;
-
-export type behaviorEntryText = string;
-
-export type resourceAccessCall = number;
-
-export type resourceAccessKind = string;
-
-export type resourceAccessOperation = string;
-
-export type resourceAccessTypePath = string;

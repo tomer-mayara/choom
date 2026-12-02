@@ -5,11 +5,11 @@ import { stringify } from "yaml";
 import { RunWorkflow, WorkflowGuard } from "../../src/run-workflow.ts";
 import { withScratch } from "../support/commands.ts";
 
-// The guard reads run.yaml of a run folder in a scratch folder. stage-2 is a
-// command of the six stages. components stands for a command of the pass workflow.
+// The guard reads run.yaml of a run folder in a scratch folder. components stands
+// for a command of the pass workflow. The commands of the six stages are retired
+// (ticket R1), so the guard serves the pass commands only.
 const manifest = { formatVersion: 1, id: "run-check", mode: "A", status: "in-progress" };
-const stageCommand = new WorkflowGuard("stage-2", "stages");
-const passCommand = new WorkflowGuard("components", "passes");
+const passCommand = new WorkflowGuard("components");
 
 // A run folder with the given run.yaml text, or with no run.yaml.
 function runFolder(scratch: string, runYaml?: string): string {
@@ -21,21 +21,6 @@ function runFolder(scratch: string, runYaml?: string): string {
 
 const sixStageRun = (scratch: string): string => runFolder(scratch, stringify(manifest));
 const passRun = (scratch: string): string => runFolder(scratch, stringify({ ...manifest, workflow: "passes" }));
-
-describe("workflow guard of a command of the six stages", () => {
-  test("accepts a manifest without the workflow field, which is a run of the six stages", () => {
-    withScratch((scratch) => expect(() => stageCommand.check(sixStageRun(scratch))).not.toThrow());
-  });
-
-  test("refuses a pass run and names both workflows", () => {
-    withScratch((scratch) => expect(() => stageCommand.check(passRun(scratch))).toThrow(new Error(
-      "This run uses the pass workflow. stage-2 is a command of the six-stage workflow.")));
-  });
-
-  test("accepts a run without run.yaml, so the checks of the command refuse it as before", () => {
-    withScratch((scratch) => expect(() => stageCommand.check(runFolder(scratch))).not.toThrow());
-  });
-});
 
 describe("workflow guard of a command of the pass workflow", () => {
   test("accepts a pass run", () => {
@@ -49,20 +34,18 @@ describe("workflow guard of a command of the pass workflow", () => {
 
   test("refuses a run without run.yaml", () => {
     withScratch((scratch) => expect(() => passCommand.check(runFolder(scratch))).toThrow(new Error(
-      "This run has no run.yaml. components is a command of the pass workflow. " +
-      "Complete Stage 1 with CHOOM_WORKFLOW=passes first.")));
+      "This run has no run.yaml. components is a command of the pass workflow. Complete Stage 1 first.")));
   });
 });
 
 describe("workflow guard of a run that has no known workflow", () => {
   // A run of the six stages has no field, so the record has no value "stages".
   test.each([["stages", "\"stages\""], ["pass", "\"pass\""], [null, "null"], [["passes"], "[\"passes\"]"]])(
-    "refuses the workflow %p in both directions", (workflow, shown) => {
+    "refuses the workflow %p", (workflow, shown) => {
       withScratch((scratch) => {
         const work = runFolder(scratch, stringify({ ...manifest, workflow }));
         const message = `run.yaml names an unknown workflow: ${shown}. ` +
           "A pass run has workflow: passes, and a run of the six stages has no workflow field.";
-        expect(() => stageCommand.check(work)).toThrow(new Error(message));
         expect(() => passCommand.check(work)).toThrow(new Error(message));
       });
     });
@@ -75,10 +58,9 @@ describe("workflow guard of a run that has no known workflow", () => {
       mkdirSync(join(work, "run.yaml"));
       return work;
     }, /^run\.yaml is not a regular file\.$/],
-  ])("refuses a run.yaml that is %s in both directions", (_name, makeRun, message) => {
+  ])("refuses a run.yaml that is %s", (_name, makeRun, message) => {
     withScratch((scratch) => {
       const work = makeRun(scratch);
-      expect(() => stageCommand.check(work)).toThrow(message);
       expect(() => passCommand.check(work)).toThrow(message);
     });
   });
@@ -86,20 +68,28 @@ describe("workflow guard of a run that has no known workflow", () => {
 
 describe("workflow of a run", () => {
   // A saved record of a pass run has the field workflow: passes. A record of the six stages has no field.
-  test.each([[undefined, "stages", {}], ["stages", "stages", {}], ["passes", "passes", { workflow: "passes" }]] as const)(
-    "CHOOM_WORKFLOW %p selects the workflow %p", (setting, workflow, field) => {
-      const selected = RunWorkflow.selected(setting);
-      expect({ workflow: selected.workflow, field: selected.field() }).toEqual({ workflow, field });
-    });
-
-  test.each(["", "Passes", "pass", "six-stages"])("refuses CHOOM_WORKFLOW %p and names the two allowed values", (setting) => {
-    expect(() => RunWorkflow.selected(setting)).toThrow(new Error(`Unknown workflow in CHOOM_WORKFLOW: ${JSON.stringify(setting)}. ` +
-      "Set it to passes or stages, or leave it unset for stages."));
+  // Without a setting, the run uses the pass workflow (ticket D1).
+  test.each([[undefined], ["passes"]] as const)("CHOOM_WORKFLOW %p selects the pass workflow", (setting) => {
+    const selected = RunWorkflow.selected(setting);
+    expect({ workflow: selected.workflow, field: selected.field() }).toEqual({ workflow: "passes", field: { workflow: "passes" } });
   });
 
+  // The six stages are retired (ticket R1), so no setting starts a run of the six stages.
+  test("refuses CHOOM_WORKFLOW=stages and names the pass workflow", () => {
+    expect(() => RunWorkflow.selected("stages")).toThrow(new Error("The six stages are retired (ticket R1 of CR-006). " +
+      "Leave CHOOM_WORKFLOW unset for the pass workflow."));
+  });
+
+  test.each(["", "Passes", "pass", "six-stages"])("refuses CHOOM_WORKFLOW %p and names the allowed value", (setting) => {
+    expect(() => RunWorkflow.selected(setting)).toThrow(new Error(`Unknown workflow in CHOOM_WORKFLOW: ${JSON.stringify(setting)}. ` +
+      "Set it to passes, or leave it unset for passes."));
+  });
+
+  // A reader can still tell an old run of the six stages: its records have no workflow field.
   test("reads the workflow of a saved record and names the record in a refusal", () => {
     const inputs = "evidence/stage1-inputs.json";
-    expect(RunWorkflow.recorded({ runRef: "run-check" }, inputs).workflow).toBe("stages");
+    const sixStages = RunWorkflow.recorded({ runRef: "run-check" }, inputs);
+    expect({ workflow: sixStages.workflow, field: sixStages.field() }).toEqual({ workflow: "stages", field: {} });
     expect(RunWorkflow.recorded({ runRef: "run-check", workflow: "passes" }, inputs).workflow).toBe("passes");
     expect(() => RunWorkflow.recorded({ workflow: "other" }, inputs)).toThrow(new Error(`${inputs} names an unknown ` +
       "workflow: \"other\". A pass run has workflow: passes, and a run of the six stages has no workflow field."));

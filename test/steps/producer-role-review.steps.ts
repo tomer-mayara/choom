@@ -4,11 +4,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { After, Given, Then, When, type World } from "@cucumber/cucumber";
 import { parse, stringify } from "yaml";
-import { makeScratch, removeScratch } from "../../packages/producer/test/support/commands.ts";
+import { type CommandResult, makeScratch, removeScratch } from "../../packages/producer/test/support/commands.ts";
+import { commandOutcome } from "../../packages/producer/test/support/pass-run.ts";
 import { emptyReference } from "../../packages/producer/test/support/reference-baseline.ts";
 import { capturedStageOneRun, newStageOneRun, reviewPacket, type ReviewPacket, settingsTarget, stageOne, type StageOneRun,
   writeReview } from "../../packages/producer/test/support/stage-1-run.ts";
-import { stageTwo, stageTwoAttempt } from "../../packages/producer/test/support/stage-2-attempt.ts";
 
 interface RoleWorld extends World {
   scratch: string;
@@ -48,13 +48,9 @@ Then("the saved review cites the test use and leaves the helper's overall role u
   const cookbook = readFileSync(join(this.run.work, "evidence/cookbook.md"), "utf8");
   assert.match(cookbook, /A single test registration establishes a test use/);
   assert.match(cookbook, /Include evidence used for each observed use and declaration/);
-  const attempt = stageTwoAttempt(this.run.work, "s2-roles");
-  const start = stageTwo(attempt, "start");
-  assert.equal(start.status, 0, start.stderr);
-  const handoff = JSON.parse(readFileSync(join(attempt.folder, "handoff.json"), "utf8"));
-  assert.equal(handoff.roleReviewRef, "review-001");
-  const run = parse(readFileSync(join(attempt.folder, "run.before.yaml"), "utf8"));
-  const saved = parse(readFileSync(join(this.run.work, run.artifacts[handoff.roleReviewRef].path), "utf8"));
+  // run.yaml registers the saved review as review-001, the role review that the component pass reads.
+  const run = parse(readFileSync(join(this.run.work, "run.yaml"), "utf8"));
+  const saved = parse(readFileSync(join(this.run.work, run.artifacts["review-001"].path), "utf8"));
   assert.deepEqual(saved.roles[0].useReview, { unitScope: "unknown", basis: "partial-review",
     uses: [{ role: "test", evidenceRefs: [this.useRef] }], evidenceRefs: [this.useRef], limits: ["Production use was not checked."] });
 });
@@ -89,4 +85,44 @@ Then("the run keeps the same project key and records the reference file's exact 
   assert.deepEqual(inputs.referenceBaseline, { artifactRef: "reference-baseline-001",
     sha256: createHash("sha256").update(this.original).digest("hex") });
   assert.deepEqual(readFileSync(join(this.run.work, "evidence/reference-baseline.yaml")), this.original);
+});
+
+// CR-006, ticket D2: stage-1 finish refuses a role record whose selector selects no file of the inventory. The target has the
+// folder lib with a test file, so the selector lib or lib/ selects that file, and the pattern lib/** selects no file.
+interface SelectorWorld extends World {
+  selectorScratch?: string;
+  selectorRun?: StageOneRun;
+  selectorPacket?: ReviewPacket;
+  selectorFinish?: CommandResult & { changedRun: boolean };
+}
+
+After({ tags: "@cr005 and @cr006" }, function (this: SelectorWorld) {
+  if (this.selectorScratch) removeScratch(this.selectorScratch);
+});
+
+// The review of the test support has one role record, for package.json. This step adds the second role record.
+Given("a Stage 1 role review that gives the role {word} to the selector {word}", { timeout: 120_000 },
+  function (this: SelectorWorld, role: string, selector: string) {
+    this.selectorScratch = makeScratch();
+    const { run, excerpt } = capturedStageOneRun(this.selectorScratch, { ...settingsTarget,
+      "lib/format.test.ts": "import { test } from 'node:test';\ntest('formats a value', () => {});\n" });
+    this.selectorRun = run;
+    this.selectorPacket = reviewPacket(excerpt);
+    const [first] = this.selectorPacket.review.roles as Record<string, unknown>[];
+    this.selectorPacket.review.roles = [first, { ...first, selector, roles: [role] }];
+  });
+
+When("the operator runs stage-1 finish", { timeout: 60_000 }, function (this: SelectorWorld) {
+  const { selectorRun: run, selectorPacket: packet } = this;
+  assert.ok(run && packet, "Write the Stage 1 role review first.");
+  this.selectorFinish = commandOutcome(run, () => stageOne(run, "finish", writeReview(run, packet)));
+});
+
+// The sentence names the selector and its role record, and then gives the form of a selector. The refusal changes no file.
+Then("the command refuses and names the selector {word} and the form of a selector", function (this: SelectorWorld, selector: string) {
+  const number = (this.selectorPacket?.review.roles as Record<string, unknown>[]).findIndex((item) => item.selector === selector) + 1;
+  assert.ok(number > 0, `The review has no role record with the selector ${selector}.`);
+  assert.deepEqual(this.selectorFinish, { status: 1, stdout: "", changedRun: false, stderr: `The selector ${selector} of the role ` +
+    `record ${number} selects no file of the inventory. A selector is the exact path of a file or of a folder, such as lib/ or ` +
+    "lib. It is text, not a pattern.\n" });
 });

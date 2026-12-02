@@ -11,7 +11,7 @@ import { smallRunBaselinePath, writeSmallCompletedRun } from "../support/complet
 const baselineText = "formatVersion: 1\nid: baseline-check\n";
 const notesPath = "evidence/notes.json";
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
-const noBaseline = "The run has no published baseline. Record decisions after Stage 6 publishes the baseline of the run.";
+const noBaseline = "The run has no published baseline. Record decisions after save finish publishes the baseline of the run.";
 
 function smallRun(scratch: string, manifest: Record<string, unknown> = {}): string {
   const work = join(scratch, "run");
@@ -34,7 +34,7 @@ describe("a completed run", () => {
   test("refuses a folder without run.yaml", () => {
     withScratch((scratch) => {
       expect(() => readCompletedRun(scratch)).toThrow(new Error(`The folder ${realpathSync(scratch)} has no run.yaml. ` +
-        "Give the folder of a run that Stage 6 completed."));
+        "Give the folder of a completed run: a pass run after save finish, or a run that Stage 6 completed."));
     });
   });
 

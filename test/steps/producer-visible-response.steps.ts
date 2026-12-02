@@ -79,7 +79,7 @@ Then("the operator is told to save only the visible response", function (this: V
 Then("the stage is published", function (this: VisibleResponseWorld) {
   const finish = lastFinish(this);
   assert.equal(finish.status, 0, finish.stderr);
-  assert.equal(finish.stdout, "Stage 1 saved. Run verify, then continue to Stage 2.\n");
+  assert.equal(finish.stdout, "Stage 1 saved. Run verify, then continue to the component pass.\n");
   const verify = stageOne(currentRun(this), "verify");
   assert.equal(verify.status, 0, verify.stderr);
 });

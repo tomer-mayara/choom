@@ -121,11 +121,12 @@ In version 5, `paths` can be empty when `symbols` is not empty, but each
 membership needs at least one path or symbol. Versions 1 to 4 keep a non-empty
 `paths` list and reject `symbols`. As for paths, the reader checks only the
 selector syntax. It does not open files, check that a file declares the symbol,
-or check ownership across components. Older runs can publish version 5 from
-Stage 5. New project-keyed runs publish version 6.
-Its record checks refuse two owners of one symbol and a symbol that the file does not
-declare, and they divide each named file into code units on the saved snapshot; see
-the [record format](../../docs/design/app-a/record-format.md#version-5-symbol-selectors).
+or check ownership across components. In a run of the six stages, Stage 5 could
+publish version 5. The save pass of a pass run publishes version 6. The producer
+refuses two owners of one symbol. In a run of the six stages, its record checks
+also refused a symbol that the file does not declare, and they divided each named
+file into code units on the saved snapshot; see the
+[record format](../../docs/design/app-a/record-format.md#version-5-symbol-selectors).
 
 Rule values are JSON objects or null. Keep nested values and all own keys,
 including `__proto__`, without running expressions. Reject non-JSON values and
@@ -175,13 +176,53 @@ file together, counted as for the duplication report. A limit refuses the file;
 no record is dropped. The viewer places a question or gap on each component,
 interface, resource and rule whose ID equals a subject reference or starts it
 before a dot, and lists a record with a subject that names no item as unplaced.
-Stage 6 of the producer runs the same check on the fixed discovery result before
-it saves a file. It also reads the exact bytes of the file back with the bounded
-YAML reader of the viewer, so it never publishes a result that the viewer refuses.
-`validateQuestionsAndGaps` applies the same rules to the questions and gaps of any
-value, before a fixed result exists, and counts the text budget over the whole
-value. The producer stages run it where a question or gap enters a run, because
-later stages keep each question and gap unchanged.
+The save pass of the producer runs the same check on the fixed discovery result
+before it saves a file, as Stage 6 did in a run of the six stages. It also reads
+the exact bytes of the file back with the bounded YAML reader of the viewer, so it
+never publishes a result that the viewer refuses. `validateQuestionsAndGaps`
+applies the same rules to the questions and gaps of any value, before a fixed
+result exists, and counts the text budget over the whole value. Stage 1 runs it
+where a question or gap enters a run, and the save pass runs it on the questions
+and gaps of Stage 1, which the passes keep unchanged. In a run of the six stages,
+each stage ran it where a question or gap entered the run.
+
+The [findings contract](findings.tsp) defines the fixed findings record of a
+pass run, `formatVersion: 1` and `kind: architecture-findings`
+([CR-006](../../docs/change-requests/CR-006-component-passes-and-leak-findings.md#s-save)).
+It has the leak groups with the result of their review, the proposals, the split
+candidates with their evidence, the summary of each component and the coverage of
+the call graph. A finding is a statement about the proposed model of the
+baseline. It is not a rule violation. The record belongs to one baseline file:
+`baselineRef` is the ID of the baseline, and `baselineDigest` is the SHA-256 of
+the bytes of its file. `validateFindings` in `@choom/baseline-model/findings`
+takes the parsed value and a baseline with the SHA-256 of its saved bytes, reads
+no file, and returns the record or its first problem, as
+`validateDiscoveryResult` does. It checks, in order: the kind; the format
+version; the fields and the limits; the baseline ID and the digest; and the
+references of the record. The references have these rules. Each component ID of
+the record is a component of the baseline, and each component of the baseline
+has one summary, in the order of the baseline. The IDs of the leak groups are
+unique, and so are the IDs of the proposals. A proposal names leak groups of
+the record. The fields of a proposal agree with its kind. A `make-public`
+proposal has a `member`, and a `use-public` proposal has a `member` and a
+`publicMember`. A `change-owner` proposal has one or more `paths`, and a `from`
+and a `to` that are different components. A field that the kind does not name
+is `null`, or an empty list for `paths`. A leak group with the selection
+`wrong-owner` has an `owner`, and no other leak group has one. Only a leak group
+with the selection `leak` can have a `publicMember`. A leak group has
+`typeSites` and `sites` of at most its `siteCount`. Each part of a split
+candidate has its own name, and `toParts` names each other part of the
+candidate one time, and no other name. `counts` has, for each caller role, the
+number of leak groups of each selection. `coverage.unboundReasons` has the six
+reasons of the call graph, each one time and in their order, and their `sites`
+together are `coverage.callSites.unbound`. A broken rule of the references gives
+the code `invalid-document`. The limits are the
+list limits of the contract, 16 KiB of UTF-8 for a text and 4 KiB for an ID or
+a reference. All string values of the file together have a limit of 4 MiB,
+counted as for the discovery result. A count above the largest safe integer is
+a wrong field, not a limit. A limit refuses the file; no record is dropped. No
+reader of the viewer opens a findings record yet. The save pass of the producer
+runs the check on the fixed findings record before it saves a file.
 
 The two reviewed fixture files live in `test/fixtures/baseline-viewer/`. They are
 copies of the reviewed empty and full `work-choom` baselines. Tests use repository
@@ -221,6 +262,7 @@ bun test ./test/interface/domain/interface-documentation.test.ts
 bun test ./packages/baseline-model/test/unit/baseline-decisions.test.ts ./test/interface/domain/baseline-decisions.test.ts
 bun test ./packages/baseline-model/test/unit/item-statements.test.ts
 bun test ./packages/baseline-model/test/unit/discovery-result.test.ts ./test/interface/domain/discovery-result.test.ts
+bun test ./packages/baseline-model/test/unit/findings.test.ts ./test/interface/domain/findings.test.ts
 bun run test:integration
 bun run check:contracts
 ```

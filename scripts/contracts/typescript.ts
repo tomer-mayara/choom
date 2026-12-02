@@ -24,21 +24,48 @@ interface Target {
 }
 
 const baselineNamespace = "Choom.BaselineModel";
-const legacyRecord = (name: string) => !/^(?:Boundary|Isolation)/.test(name)
+// The findings record of a pass run (CR-006, ticket S1) has its own output file, so that each
+// generated file of the shared model stays below the line limit of the lint rules.
+const findingsRecord = (name: string) => /^Findings/.test(name);
+const legacyRecord = (name: string) => !/^(?:Boundary|Isolation)/.test(name) && !findingsRecord(name)
   && name !== "Baseline" && name !== "BaselineV6" && name !== "BaselineBoundaryReview";
+
+// The records of the pass workflow (CR-006) have their own output files, so that each
+// generated file of the producer stays below the line limit of the lint rules: one file for
+// the records of the call graph and of the comparison, and one for the other records of the
+// passes.
+const producerNamespace = "Choom.Producer";
+const callGraphRecord = (name: string) => /^(?:CallGraph|Comparison)/.test(name);
+const passRecord = (name: string) => /^(?:Pass|SyntaxTool|Outline|Component|Surface|Interface|ModelFreeze)/.test(name);
 
 const targets: readonly Target[] = [
   {
     namespace: baselineNamespace, path: "packages/baseline-model/src/generated/records.ts",
     includes: legacyRecord, module: "@choom/baseline-model/contracts",
   },
+  // The findings record uses the ID and digest types of the records, so this file exports the
+  // records again, and no file imports in a circle. The contracts export this file.
+  {
+    namespace: baselineNamespace, path: "packages/baseline-model/src/generated/findings.ts",
+    includes: findingsRecord, reexport: "./records", module: "@choom/baseline-model/contracts",
+  },
   {
     namespace: baselineNamespace, path: "packages/baseline-model/src/generated/contracts.ts",
-    includes: (name) => !legacyRecord(name), reexport: "./records",
+    includes: (name) => !legacyRecord(name) && !findingsRecord(name), reexport: "./findings",
     module: "@choom/baseline-model/contracts",
   },
   { namespace: "Choom.Domain", path: "src/domain/generated/contracts.ts" },
-  { namespace: "Choom.Producer", path: "packages/producer/src/generated/contracts.ts" },
+  { namespace: producerNamespace, path: "packages/producer/src/generated/pass-records.ts", includes: passRecord },
+  // The records of the call graph and of the comparison use the tool record of the pass records,
+  // so this file exports the pass records again, and no file imports in a circle.
+  {
+    namespace: producerNamespace, path: "packages/producer/src/generated/call-graph-records.ts",
+    includes: callGraphRecord, reexport: "./pass-records",
+  },
+  {
+    namespace: producerNamespace, path: "packages/producer/src/generated/contracts.ts",
+    includes: (name) => !passRecord(name) && !callGraphRecord(name), reexport: "./call-graph-records",
+  },
   { namespace: "Choom.Desktop", path: "src/platform/generated/contracts.ts" },
   { namespace: "Choom.Documents", path: "src/lib/generated/contracts.ts" },
   { namespace: "Choom.Workspace", path: "src/architecture/generated/workflow.ts" },

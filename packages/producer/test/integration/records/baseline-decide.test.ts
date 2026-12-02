@@ -8,9 +8,10 @@ import { completedRun, type CompletedRunFixture, copyRunFolder, type DecisionEnt
   llmCallRecord, smallRunBaselinePath, stageSixAttempt, writeSmallCompletedRun } from "../../support/completed-run.ts";
 import { folderState } from "../../support/producer-record.ts";
 
-// The baseline decide command on copies of one run that the Stage 6 command line
-// completed. The command checks the decisions with @choom/baseline-model, so this
-// is an integration suite. A fictional model made the readiness review of the run.
+// The baseline decide command on copies of one completed run of the six stages,
+// which the test support writes (support/completed-run.ts). The command checks the
+// decisions with @choom/baseline-model, so this is an integration suite. A fictional
+// model made the readiness review of the run.
 
 const model = "Fictional Model 7";
 const callRecord = `evidence/${stageSixAttempt}/llm/analysis-call.yaml`;
@@ -19,9 +20,9 @@ const usage = "Use baseline decide --run RUN_FOLDER DECISION_FILE, or baseline n
 const sha256 = (bytes: Buffer | string): string => createHash("sha256").update(bytes).digest("hex");
 let published: CompletedRunFixture;
 
-beforeAll(async () => {
-  published = await completedRun(model);
-}, 60_000);
+beforeAll(() => {
+  published = completedRun(model);
+});
 
 afterAll(() => rmSync(published.root, { recursive: true, force: true }));
 
@@ -132,7 +133,7 @@ describe("baseline decide", () => {
       const manifest = parse(readFileSync(join(work, "run.yaml"), "utf8")) as Record<string, unknown>;
       writeFileSync(join(work, "run.yaml"), stringify({ ...manifest, status: "in-progress" }));
       expectRefused(work, decisionFile(scratch, work, [acceptPurpose]),
-        "The run has no published baseline. Record decisions after Stage 6 publishes the baseline of the run.\n");
+        "The run has no published baseline. Record decisions after save finish publishes the baseline of the run.\n");
     });
   });
 
