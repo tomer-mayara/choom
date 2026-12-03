@@ -3207,9 +3207,11 @@ stages, in their order, with `baselineRef` and `baselineDigest` last.
 
 **The questions of the findings (ticket S2).** No reader of the viewer opens
 the findings record. So the save pass makes a recorded question for each leak
-group and for each split candidate. The viewer shows the question on its
-component when a user attaches the discovery result. A question is a record
-for the owner of the code. It is not a defect.
+group and for each split candidate. When a user attaches the discovery result,
+the viewer shows a question on each component that a subject names. The
+question of a leak group shows on the component that owns the member and on
+the caller component (ticket S5). A question is a record for the owner of the
+code. It is not a defect.
 
 The questions have the IDs `<save attempt>-question-<number>`, from 1. The
 leak groups come first, in the order of the findings record. Then come the
@@ -3217,7 +3219,7 @@ split candidates, in their order.
 
 | Question | Subject | Evidence |
 | --- | --- | --- |
-| A leak group | The ID of the component that owns the member. | `<fixed findings record>#/leakGroups/<index>` and `<comparison record>#/leakGroups/<index>`, with the place of the group from 0. |
+| A leak group | The ID of the component that owns the member, and then the ID of the caller component (ticket S5). | `<fixed findings record>#/leakGroups/<index>` and `<comparison record>#/leakGroups/<index>`, with the place of the group from 0. |
 | A split candidate | The ID of the component. | `<fixed findings record>#/splitCandidates/<index>` and `<component model>#/splitCandidates/<index>`. |
 
 The text of the question of a leak group has four parts, each after one
@@ -3319,6 +3321,7 @@ questions:
   - id: save-001-question-1
     subjectRefs:
       - billing
+      - orders
     text: 'Orders uses Row of Billing from production code at 3 sites. The first is
       in src/orders/refunds.ts at line 5. The proposed interface of Billing does
       not list Row. The leak review selected "leak": The function refund reads

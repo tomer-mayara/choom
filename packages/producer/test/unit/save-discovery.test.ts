@@ -54,7 +54,7 @@ describe("the questions and the gaps", () => {
     const sources = saveSources();
     expect(discovery.questions).toEqual([...sources.stageOne.questions, ...new FindingsQuestions(sources).build()]);
     expect(discovery.questions.map(({ id, subjectRefs }) => [id, subjectRefs.join(" ")])).toEqual([["s1-question-001", "package.json"],
-      ["save-001-question-1", "billing"], ["save-001-question-2", "billing"], ["save-001-question-3", "orders"]]);
+      ["save-001-question-1", "billing orders"], ["save-001-question-2", "billing orders"], ["save-001-question-3", "orders billing"]]);
     expect(discovery.gaps.map(({ id, kind }) => [id, kind])).toEqual([["s1-gap-001", "missing-input"],
       ["save-001-gap-1", "not-assessed"], ["save-001-gap-2", "not-assessed"], ["save-001-gap-3", "call-graph-limit"],
       ["save-001-gap-4", "unknown-owner"], ["save-001-gap-5", "unknown-class"]]);

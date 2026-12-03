@@ -134,18 +134,18 @@ describe("the discovery and the findings candidates of the seeded repository", (
       ["save-001-gap-3", "call-graph-limit", "snapshot-check"], ["save-001-gap-4", "unknown-owner", "src/legacy/**"]]);
   }, timeout);
 
-  // The questions of the three leak groups are on Billing, which owns the members, and the question of the split candidate is on
-  // Reporting (ticket S2). The evidence is the entry of the fixed findings record and the entry of the comparison record or of
-  // the component model.
-  test("the discovery result has a question for each leak group and for the split candidate, with its subject, evidence and text",
+  // The questions of the three leak groups are on Billing, which owns the members, and then on Orders, the caller component
+  // (ticket S5). The question of the split candidate is on Reporting (ticket S2). The evidence is the entry of the fixed findings
+  // record and the entry of the comparison record or of the component model.
+  test("the discovery result has a question for each leak group and for the split candidate, with its subjects, evidence and text",
     () => {
       const { questions } = parse(candidate("discovery")) as DiscoveryResult;
       const group = (index: number): string[] => [`save-001-findings#/leakGroups/${index}`,
         `comparison-001-file@comparison.json#/leakGroups/${index}`];
       expect(questions.slice(1)).toEqual([
-        { id: "save-001-question-1", subjectRefs: ["billing"], text: seededQuestions.row, evidenceRefs: group(0) },
-        { id: "save-001-question-2", subjectRefs: ["billing"], text: seededQuestions.formatLine, evidenceRefs: group(1) },
-        { id: "save-001-question-3", subjectRefs: ["billing"], text: seededQuestions.rawRows, evidenceRefs: group(2) },
+        { id: "save-001-question-1", subjectRefs: ["billing", "orders"], text: seededQuestions.row, evidenceRefs: group(0) },
+        { id: "save-001-question-2", subjectRefs: ["billing", "orders"], text: seededQuestions.formatLine, evidenceRefs: group(1) },
+        { id: "save-001-question-3", subjectRefs: ["billing", "orders"], text: seededQuestions.rawRows, evidenceRefs: group(2) },
         { id: "save-001-question-4", subjectRefs: ["reporting"], text: seededQuestions.reporting,
           evidenceRefs: ["save-001-findings#/splitCandidates/0", "components-001-file@component-model.json#/splitCandidates/0"] }]);
     }, timeout);

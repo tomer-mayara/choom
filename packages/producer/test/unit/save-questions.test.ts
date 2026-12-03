@@ -7,13 +7,14 @@ import { defaultEdges, saveSources, useEdge } from "../support/save-sources.ts";
 // The recorded questions of the findings (CR-006, ticket S2) on the small pass run of
 // save-sources.ts: one question for each leak group, in the order of the findings record, and
 // then one for each split candidate, with the IDs <save attempt>-question-<number> from 1. The
-// subject is the component that owns the member, or the component of the split candidate. The
-// evidence is the entry of the fixed findings record and the entry of the comparison record or
-// of the component model. The text has the facts, the result of the leak review and one
-// question. The default run has three leak groups: Row from production code of Orders with the
-// selection leak and the public member make, Store.raw from test code of Orders without an
-// explanation, and helper of Orders from production code of Billing with the selection
-// interface-too-narrow. The builder reads no file.
+// question of a leak group has two subjects: the component that owns the member, and then the
+// caller component (ticket S5). The question of a split candidate has one subject: its
+// component. The evidence is the entry of the fixed findings record and the entry of the
+// comparison record or of the component model. The text has the facts, the result of the leak
+// review and one question. The default run has three leak groups: Row from production code of
+// Orders with the selection leak and the public member make, Store.raw from test code of Orders
+// without an explanation, and helper of Orders from production code of Billing with the
+// selection interface-too-narrow. The builder reads no file.
 type Part = { name: string; paths: string[] };
 
 const built = (sources: SaveSources = saveSources()) => new FindingsQuestions(sources).build();
@@ -53,25 +54,28 @@ const questionWith = (users: string): string => ["Reports is a split candidate w
   `Other components that use a part from production code: ${users}.`, "Must Reports be more than one component?"].join(" ");
 
 describe("the question of a leak group", () => {
-  test("names the sites of a group with more sites and the public member of the review, on the component of the member", () => {
-    expect(built()[0]).toEqual({ id: "save-001-question-1", subjectRefs: ["billing"],
+  test("names the sites of a group with more sites and the public member of the review, on the component of the member and the " +
+    "caller component", () => {
+    expect(built()[0]).toEqual({ id: "save-001-question-1", subjectRefs: ["billing", "orders"],
       text: "Orders uses Row of Billing from production code at 3 sites. The first is in orders/place.ts at line 11. The " +
         "proposed interface of Billing does not list Row. The leak review selected \"leak\": Orders reads the stored rows. The " +
         "review names the public member billing/api.ts#make for the caller. Must Orders stop this use?",
       evidenceRefs: ["save-001-findings#/leakGroups/0", "comparison-001-file@comparison.json#/leakGroups/0"] });
   });
 
+  // The group is from test code. Orders owns the test file, so Orders is the caller component.
   test("names the one site of a group with one site, a member with its member path, and the reason of a group without an " +
     "explanation", () => {
-    expect(built()[1]).toEqual({ id: "save-001-question-2", subjectRefs: ["billing"],
+    expect(built()[1]).toEqual({ id: "save-001-question-2", subjectRefs: ["billing", "orders"],
       text: "Orders uses Store.raw of Billing from test code, in orders/place.test.ts at line 5. The proposed interface of " +
         "Billing does not list Store.raw. The leak review has no explanation for this group: The group is from test code. Is " +
         "Store.raw a part of the interface of Billing, or does Orders use an internal detail?",
       evidenceRefs: ["save-001-findings#/leakGroups/1", "comparison-001-file@comparison.json#/leakGroups/1"] });
   });
 
-  test("has the component of the member as its subject, and not the caller component", () => {
-    expect(built()[2]).toEqual({ id: "save-001-question-3", subjectRefs: ["orders"],
+  // Orders owns helper, and Billing is the caller component (ticket S5).
+  test("has the component of the member and then the caller component as its subjects", () => {
+    expect(built()[2]).toEqual({ id: "save-001-question-3", subjectRefs: ["orders", "billing"],
       text: "Billing uses helper of Orders from production code, in billing/api.ts at line 20. The proposed interface of Orders " +
         "does not list helper. The leak review selected \"interface too narrow\": Billing needs the helper of Orders. Is helper a " +
         "part of the interface of Orders?",
@@ -116,7 +120,7 @@ describe("the question of a leak group", () => {
 });
 
 describe("the question of a split candidate", () => {
-  test("has the component as its subject, the entries of the findings record and of the component model, and five sentences", () => {
+  test("has the component as its only subject, the entries of the findings record and of the component model, and five sentences", () => {
     expect(built(split([ordersUse])).at(-1)).toEqual({ id: "save-001-question-4", subjectRefs: ["reports"],
       text: "Reports is a split candidate with 2 parts: PDF and mail. reports does two things. The call graph has no edge between " +
         "the parts. Other components that use a part from production code: PDF: Orders; mail: none. Must Reports be more than " +
@@ -167,9 +171,9 @@ test("the questions are the leak groups in the order of the findings record and 
     paths: ["orders/refund.ts"] }] };
   const questions = built(saveSources(defaultEdges, [{ component: "reports", parts: [pdf, mail] }, orders]));
   expect(questions.map(({ id, subjectRefs, evidenceRefs }) => [id, subjectRefs.join(" "), evidenceRefs[0]])).toEqual([
-    ["save-001-question-1", "billing", "save-001-findings#/leakGroups/0"],
-    ["save-001-question-2", "billing", "save-001-findings#/leakGroups/1"],
-    ["save-001-question-3", "orders", "save-001-findings#/leakGroups/2"],
+    ["save-001-question-1", "billing orders", "save-001-findings#/leakGroups/0"],
+    ["save-001-question-2", "billing orders", "save-001-findings#/leakGroups/1"],
+    ["save-001-question-3", "orders billing", "save-001-findings#/leakGroups/2"],
     ["save-001-question-4", "reports", "save-001-findings#/splitCandidates/0"],
     ["save-001-question-5", "orders", "save-001-findings#/splitCandidates/1"]]);
   expect(questions[4]?.evidenceRefs[1]).toBe("components-001-file@component-model.json#/splitCandidates/1");

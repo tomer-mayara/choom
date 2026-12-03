@@ -10,9 +10,11 @@ Feature: Save the fixed result
   result of their review, the proposals and the split candidates. Each fixed
   file is written one time, and then the run is complete. The discovery result
   also has a recorded question for each leak group and each split candidate,
-  so the viewer shows the findings on their components (ticket S2). The report
-  is a Markdown text that a tool makes from the three fixed records, with one
-  section for each component (ticket S3).
+  so the viewer shows the findings on their components (ticket S2). The
+  question of a leak group shows on the component that owns the member and on
+  the caller component (ticket S5). The report is a Markdown text that a tool
+  makes from the three fixed records, with one section for each component
+  (ticket S3).
 
   Scenario: The run completes with a findings record
     Given a run with a published leak review
@@ -36,6 +38,7 @@ Feature: Save the fixed result
     Given the fixed baseline and discovery result of the seeded repository
     When I open the baseline and attach the discovery result
     Then Billing shows a recorded question about formatLine and the Orders call
+    And Orders shows the three recorded questions about its uses of Billing
     And Reporting shows a recorded question about its two parts
 
   Scenario: The report has one section for each component

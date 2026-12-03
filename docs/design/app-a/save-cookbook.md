@@ -36,7 +36,9 @@ These rules make the result useful:
   its file.
 - **The viewer shows each finding as a question (ticket S2).** No reader of the
   viewer opens the findings record. Thus the discovery result has a question
-  for each leak group and each split candidate.
+  for each leak group and each split candidate. The question of a leak group
+  shows on the component that owns the member and on the caller component
+  (ticket S5).
 - **Nothing calls a leak a violation (decision O1).** The boundary review of the
   baseline has no rules and no checks. Each statement has the status
   `proposed`.

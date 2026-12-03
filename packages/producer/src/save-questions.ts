@@ -10,12 +10,13 @@ import { known, memberName, notComparison, notReview, type SaveSources, splitEvi
 // pass 6, ticket S2). No reader of the viewer opens the findings record, so the save pass makes
 // a question for each leak group, in the order of the findings record, and then one for each
 // split candidate, in their order, with the IDs <save attempt>-question-<number> from 1. The
-// viewer shows a question on the component of its subject: the component that owns the member
-// of the leak group, and not the caller component, or the component of the split candidate.
-// The evidence is the entry of the fixed findings record and the entry of the comparison record
-// or of the component model. The text has the facts, the result of the leak review and one
-// question for the owner of the code. The explanation and the reason of a worker are in the text
-// without a change. A question is a record, not a defect. The builder reads and writes no file.
+// viewer shows a question on the component of each subject. The question of a leak group has
+// two subjects: the component that owns the member, and then the caller component (ticket S5).
+// The question of a split candidate has one subject: its component. The evidence is the entry
+// of the fixed findings record and the entry of the comparison record or of the component
+// model. The text has the facts, the result of the leak review and one question for the owner
+// of the code. The explanation and the reason of a worker are in the text without a change. A
+// question is a record, not a defect. The builder reads and writes no file.
 // docs/design/app-a/pass-records.md gives the texts.
 
 // A question before its ID.
@@ -60,8 +61,8 @@ export class FindingsQuestions {
     const names: GroupNames = { caller: this.#name(group.callerComponent), owner: this.#name(group.component),
       member: memberName(group.member, { path }), path };
     const model = `The proposed interface of ${names.owner} does not list ${names.member}.`;
-    return { subjectRefs: [group.component], text: [this.#use(group, names), model, this.#review(reviewed),
-      this.#question(reviewed, names)].join(' '),
+    return { subjectRefs: [group.component, group.callerComponent], text: [this.#use(group, names), model,
+      this.#review(reviewed), this.#question(reviewed, names)].join(' '),
     evidenceRefs: [`${findingsRef(run)}#/leakGroups/${index}`, `${refs.comparison}#/leakGroups/${index}`] };
   }
 

@@ -2,15 +2,17 @@
 
 **Status:** Approved. On 2026-11-22 the owner chose the four decisions in
 [Decisions](#decisions) and approved this plan. Tickets W1, W2, C1, C1b, C2, C3,
-C4, C5, C6, C7, C8, C9, I1 to I6, G1, G2, G3, G5, G6, L1 to L7, S1 to S4, D1,
+C4, C5, C6, C7, C8, C9, I1 to I6, G1, G2, G3, G5, G6, L1 to L7, S1 to S5, D1,
 D2 and R1 are done, and evaluation E3 is complete. The six passes of the workflow are thus complete: a run goes from
 Stage 1 to the fixed baseline, the fixed discovery result, the fixed
 findings record and the report. The current viewer shows each leak group and
 each split candidate as a recorded question. Since ticket D1, the pass
 workflow is the default, and [start-here.md](../design/app-a/start-here.md)
 is its guide. Ticket D2 corrected the gaps that evaluation E3 found. Ticket R1
-retired the six stages, so the pass workflow is the only workflow. Open
-questions 1 and 2 have answers, and the other
+retired the six stages, so the pass workflow is the only workflow. Since
+ticket S5, the question of a leak group shows on the caller component too.
+Open questions 1, 2, 10, 11, 13, 14 and 15 have answers, and question 9 has a
+part of an answer. The other
 [open questions](#open-questions-for-the-owner) stay open. The manager added
 ticket G5 on 2026-11-24 after the measurement of ticket G3, and the owner chose
 it on the same day. Evaluation E1 ran on TraceRelic and on Choom on 2026-11-24
@@ -3131,7 +3133,8 @@ The manager made these decisions. The owner can change each of them.
 
 - **The subject is the component that owns the member**, as the ticket says.
   The caller component is not a subject, so its page in the viewer does not
-  show the question.
+  show the question. Ticket S5 changed this decision on 2026-12-02: the caller
+  component is the second subject.
 - **Each leak group gets a question**, also a group from test code.
 - **The text has the facts, the result of the review and one question.** It
   names the caller, the member, the role of the caller code and the first
@@ -3225,7 +3228,8 @@ Three limits stay open:
 - **No list of the questions in the viewer.** A reader opens each component
   to find its questions. The report of ticket S3 has the leaks and the split
   mark of each component in one file.
-- **One subject for a leak group.** See the third finding.
+- **One subject for a leak group.** See the third finding. Ticket S5 closed
+  this limit.
 - **The limits of the shared model stop `collect`.** A discovery result has
   at most 5,000 questions and gaps, 4 MiB of text values and 16 KiB for one
   text. Approximately 3,600 questions of the size of the Choom questions
@@ -3541,6 +3545,96 @@ tests, 249 integration tests, 236 scenarios with 4,799 steps, 1,603 interface
 tests, and the checks of the cookbook, the contracts, the dependencies, the
 unused code and the duplicates. The Docker suite passed: 1 test and 2
 scenarios.
+
+##### S5 The caller component shows the question of its leak
+
+The owner chose this ticket on 2026-12-02 with the answer to
+[open question 15](#open-questions-for-the-owner). Ticket S2 put the question
+of a leak group only on the component that owns the member. For 45 of the 49
+leak groups of Choom, the leak review selected "leak", and the question is for
+the caller: `Must <caller name> stop this use?` The page of the caller
+component did not show it.
+
+```gherkin
+Feature: Save the fixed result
+  Scenario: The discovery result carries the findings as recorded questions
+    Given the fixed baseline and discovery result of the seeded repository
+    When I open the baseline and attach the discovery result
+    Then Billing shows a recorded question about formatLine and the Orders call
+    And Orders shows the three recorded questions about its uses of Billing
+    And Reporting shows a recorded question about its two parts
+```
+
+**First red** — Orders shows no recorded question, because the question of a
+leak group has one subject: the component that owns the member.
+
+**TDD** — Unit-test the subjects of the question of a leak group from
+production code, of a group from test code and of a split candidate. Then run
+the scenario through the discovery attachment, as in ticket S2.
+
+**Rules.** The question of a leak group has two subjects, in this order: the
+component that owns the member, then the caller component. The two are always
+different, because a leak is a use from another component. The question of a
+split candidate keeps one subject, its component. The ID, the place, the text
+and the evidence of each question do not change. The viewer puts a question on
+each component that a subject names, so no code of the viewer changes. The
+[pass records](../design/app-a/pass-records.md#the-fixed-discovery-result)
+give the two subjects.
+
+The four decisions:
+
+- **Behavior.** The scenario of ticket S2 gets one new step for the caller
+  component. No new scenario.
+- **Signals.** No change. The number of questions does not change.
+- **Dependency rule.** No change.
+- **Interface.** No record changes. The discovery result contract permits 1 to
+  100 subjects for a question.
+
+The manager made these decisions. The owner can change each of them.
+
+- **The component that owns the member is the first subject.** A reader that
+  takes only the first subject gets the subject of ticket S2.
+- **Each leak group gets the two subjects**, also a group from test code. Its
+  caller component is the component that owns the test files.
+- **The text does not change.** It names the caller and the owner of the
+  member.
+- **The fixed findings record and the report do not change.** Their leak
+  groups name the two components.
+- **The hand-written fixed files of ticket W2 do not change.** They show the
+  form that the viewer reads, and not the texts of the save pass. The scenario
+  of this ticket shows the placement on two components.
+
+**Outcome (2026-12-02).** The question of a leak group has two subjects: the
+component that owns the member, and then the caller component. On the seeded
+repository, Orders shows the three questions about its uses of Billing, in the
+order of the findings record. Billing shows the same three questions. The
+question of the split candidate shows only on Reporting.
+
+**The Choom run.** The manager gave the saved records of `run-pass-010`
+(ticket S4) to the save builders of this ticket, without an LLM call. Then the
+readers and the placement of the viewer opened the new files.
+
+| Result | Value |
+| --- | --- |
+| Fixed baseline, fixed findings record and report | The same bytes as in `run-pass-010` |
+| Fixed discovery result | 110,478 bytes. It had 109,222 bytes before the ticket. |
+| Questions | 69, with the same IDs, texts and evidence. The 49 questions of the leak groups have two subjects. |
+| Places of the questions of the save pass in the viewer | 115: two for each of the 49 leak groups, and one for each of the 17 split candidates. It was 66 before the ticket. |
+| Components with a question of the save pass | 26 of 37. It was 23 before the ticket. |
+| Caller components | 16. Snapshot text search is the caller of 10 groups, and it now shows 11 questions. |
+| Components with their first question | 3: Export listing, Source graph and Discovery views |
+
+The limit of ticket S2 stays: the viewer has no list of the questions, so a
+reader opens a component to find its questions.
+
+`bun run check` ran on the code of ticket S5 while other work on the machine
+gave a load average of 50 to 130. Lint, 2,290 unit tests, 299 DOM tests, 119
+integration tests, 160 scenarios with 1,614 steps, the cookbook check, the
+contracts and the type check passed. Of the interface tests, 1,042 passed and
+3 failed. In each failed test, one command of the producer took more than its
+limit of 120 seconds. Then the three test files passed alone: 93 tests. The
+checks of the dependencies, the unused code and the duplicates (0 clones)
+passed too.
 
 ### D. Guide and design text
 
@@ -4683,4 +4777,6 @@ F52, F53 and F55, in open question 14). One is a limit for the report
     The caller component does not show it. Make the caller component a
     second subject of the question, or keep one subject? The manager
     recommends two subjects. The viewer then shows the question on both
-    components, and no other rule changes.
+    components, and no other rule changes. Decided on 2026-12-02: two
+    subjects, first the component that owns the member and then the caller
+    component (ticket S5).

@@ -32,7 +32,8 @@ import { discoveryResultCodec } from "../../src/lib/discovery-result-yaml.ts";
 // The scenario of ticket S3 reads the fixed report and compares each section with the records of
 // the passes: the component model, the interface model, the call graph and the comparison record.
 // Ticket S4 changed its last step: the share of call sites with a known target, and the unbound
-// call sites of each reason in the call graph record.
+// call sites of each reason in the call graph record. Ticket S5 added a step to the scenario of
+// ticket S2: the caller component Orders shows the questions of its leak groups.
 interface SaveWorld extends World {
   saveScratch?: string;
   saveRun?: StageOneRun;
@@ -288,12 +289,15 @@ Then("it has one gap for the entry analysis and one for the resource access, whi
     assert.deepEqual([record.entryAnalysis.status, record.resourceAccess.status], ["not-assessed", "not-assessed"]);
   });
 
-// The question names the call of formatLine on line 8 of src/orders/orders.ts. It is on Billing, which owns formatLine, and
-// Orders, the caller component, shows no question.
+// The question names the call of formatLine on line 8 of src/orders/orders.ts. It is on Billing, which owns formatLine.
 Then("Billing shows a recorded question about formatLine and the Orders call", function (this: SaveWorld) {
   assert.ok(placedQuestions(this, "Billing").includes(seededQuestions.formatLine), "Billing shows no recorded question about formatLine.");
   assert.ok(seededRepository[ordersPath]?.split("\n")[7]?.includes("formatLine("), `Line 8 of ${ordersPath} has no call of formatLine.`);
-  assert.deepEqual(placedQuestions(this, "Orders"), []);
+});
+
+// Orders, the caller component, also shows the question of each leak group, in the order of the findings record (ticket S5).
+Then("Orders shows the three recorded questions about its uses of Billing", function (this: SaveWorld) {
+  assert.deepEqual(placedQuestions(this, "Orders"), [seededQuestions.row, seededQuestions.formatLine, seededQuestions.rawRows]);
 });
 
 Then("Reporting shows a recorded question about its two parts", function (this: SaveWorld) {
