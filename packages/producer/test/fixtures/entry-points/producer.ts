@@ -38,11 +38,14 @@ function write(root: string, path: string, value: string): void {
   writeFileSync(file, value);
 }
 
+// A run of the six stages after Stage 5 in a new scratch folder: the snapshot, the
+// selected records of Stages 2 to 5, and the drafts. The six stages are retired
+// (CR-006, ticket R1), so no command continues this run. The test support of a
+// completed run (support/completed-run.ts) adds the records that Stage 6 saved.
 // `change` edits the proposed baseline before the fixture saves the drafts.
 export function producerFixture(change: (baseline: Record<string, unknown>) => void = () => {}) {
-  const root = mkdtempSync(join(realpathSync(tmpdir()), 'choom-entry-publication-'));
+  const root = mkdtempSync(join(realpathSync(tmpdir()), 'choom-completed-run-'));
   const work = join(root, 'run');
-  const review = join(root, 'review');
   const artifacts: Record<string, { path: string; sha256: string }> = {};
   // Saves a registered record and returns its SHA-256.
   function register(ref: string, path: string, value: unknown): string {
@@ -176,26 +179,18 @@ export function producerFixture(change: (baseline: Record<string, unknown>) => v
   register(stage + '-file@discovery.proposed.yaml', 'evidence/s5-fixture/discovery.proposed.yaml', discoveryYaml);
   const progress = { inventory: 'complete', entryAnalysis: 'complete', inspectionPriorities: 'complete',
     componentRecovery: 'complete', remainingCode: 'complete', baselineRecovery: 'pending' };
-  // The summary that the Stage 4/5 publisher writes for the Stage 5 records.
-  const coverage = new RunSummary({ inventory, reviewRef: selectedRefs.entryAnalysisRef,
-    codeMappingRef: selectedRefs.codeMappingRef, issuesRef: stage + '-file@discovery.proposed.yaml', issues: discovery }).coverage();
+  // The summary that the Stage 4/5 publisher wrote for the Stage 5 records. That publisher
+  // also named the selected code mapping in the text of inspected.
+  const summary = new RunSummary({ inventory, reviewRef: selectedRefs.entryAnalysisRef,
+    issuesRef: stage + '-file@discovery.proposed.yaml', issues: discovery }).coverage();
+  const coverage = { ...summary, inspected: selectedRefs.entryAnalysisRef + '#/reviewedFiles lists the source ranges that the ' +
+    'selected review read. Earlier reviews keep their own ranges. ' + selectedRefs.codeMappingRef + ' maps each code unit to ' +
+    'its owner and says whether a review read it. Tool reads are not LLM inspection.' };
   const runYaml = stringify({
     formatVersion: 1, id: runRef, mode: 'A', status: 'in-progress', snapshot: { id: snapshotRef, root: 'snapshot', inventoryRef },
     progress, coverage, artifacts,
   });
   const drafts = { 'run.yaml': runYaml, 'baseline.yaml': baselineYaml, 'discovery.yaml': discoveryYaml };
   for (const [name, bytes] of Object.entries(drafts)) write(work, name, bytes);
-  const identity = { formatVersion: 1, runRef, snapshotRef, baselineId };
-  const readiness = stringify({
-    ...identity, status: 'ready-with-gaps', selectedRefs, limits,
-    draftDigests: Object.fromEntries(Object.entries(drafts).map(([name, bytes]) => [name, digest(bytes)])),
-    checks: [{ id: 'review-complete', text: 'Checked saved launch settings and handler evidence.', evidenceRefs }],
-  });
-  write(review, 'readiness.yaml', readiness);
-  write(review, 'review-scope.json', JSON.stringify({ ...identity, suppliedArtifactRefs: evidenceRefs, limits }));
-  write(review, 'llm/analysis-call.yaml', stringify({ provider: 'fixture', model: 'fixture', date: '2026-01-01', settings: 'unknown',
-    hiddenReasoning: 'not-saved' }));
-  write(review, 'llm/analysis-prompt.md', 'Review the saved launch and registration evidence.\n');
-  write(review, 'llm/analysis-response.md', readiness);
-  return { root, work, review, baseline };
+  return { root, work, runRef, baselineId };
 }

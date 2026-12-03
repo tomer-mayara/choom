@@ -13,8 +13,8 @@ import { folderState } from "../../packages/producer/test/support/producer-recor
 import { readYamlData } from "../../src/lib/architecture-yaml/parse.ts";
 import { checkBaselineDisplayLimits } from "../../src/lib/baseline-display-limits.ts";
 
-// The scenarios make the next version of the published baseline of a run that
-// Stage 6 completed, through the producer command line: baseline decide records a
+// The scenarios make the next version of the published baseline of a completed run
+// of the six stages, which the test support writes, through the producer command line: baseline decide records a
 // decision file, and baseline next makes the version from the saved record. A
 // fictional model made the readiness review of the run. The viewer validation step
 // "a caller validates it for viewing" checks the new version with the shared
@@ -60,8 +60,8 @@ function expectDecidedStatements(baseline: Baseline): void {
 
 // A person decides about the published baseline, and baseline decide records the
 // decision file in the run folder.
-async function recordDecisions(world: VersionsWorld): Promise<void> {
-  world.versionsRun = await completedRun(runModel);
+function recordDecisions(world: VersionsWorld): void {
+  world.versionsRun = completedRun(runModel);
   const run = world.versionsRun;
   const file = join(run.root, "decisions.yaml");
   writeFileSync(file, decisionFileYaml(run, [
@@ -94,8 +94,8 @@ After({ tags: "@producer" }, function (this: VersionsWorld) {
 });
 
 Given("a saved baseline and a recorded decision that accepts two statements and corrects one", { timeout: 60_000 },
-  async function (this: VersionsWorld) {
-    await recordDecisions(this);
+  function (this: VersionsWorld) {
+    recordDecisions(this);
   });
 
 When("the operator makes the next baseline version", { timeout: 60_000 }, function (this: VersionsWorld) {
@@ -141,8 +141,8 @@ Then("the earlier version and its discovery result do not change", function (thi
 });
 
 // The viewer reads the saved file with its bounded YAML reader before it validates it.
-Given("a baseline version made from recorded decisions", { timeout: 60_000 }, async function (this: VersionsWorld) {
-  await recordDecisions(this);
+Given("a baseline version made from recorded decisions", { timeout: 60_000 }, function (this: VersionsWorld) {
+  recordDecisions(this);
   makeNextVersion(this);
   this.baselineInput = readYamlData(madeVersion(this).text);
 });

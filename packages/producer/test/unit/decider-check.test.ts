@@ -92,6 +92,7 @@ describe("the decider check", () => {
 
   test("refuses a run without LLM call records, because it cannot make the check", () => {
     expect(() => checkDecider("Ada Example", [])).toThrow(new Error("The run registers no LLM call records, so the decider " +
-      "cannot be compared with the models of the run. A run that Stage 6 completed has the call records of its stages."));
+      "cannot be compared with the models of the run. A completed run has the call records of Stage 1 and of the passes, " +
+      "or of the six stages."));
   });
 });

@@ -27,7 +27,7 @@ View state stays inside the workspace; it does not create a new component
 boundary or require another TypeSpec model.
 
 The draft PRs require human review of the changed constraint artifacts before
-merge, as specified by the [feature cookbook](../new-feature-cookbook.md).
+merge, as specified by the feature cookbook.
 
 ## BR-01: Inspect records in a side panel
 

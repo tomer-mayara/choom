@@ -29,8 +29,15 @@
     },
     "packages/producer": {
       "bun": false,
-      "ignoreDependencies": ["dependency-cruiser", "picomatch"],
-      "entry": ["src/*.{ts,mjs}", "src/generated/contracts.ts", "test/**/*.test.{ts,mjs}"],
+      "ignoreDependencies": ["picomatch"],
+      "entry": [
+        "src/*-commands.{ts,mjs}",
+        "src/recover-capture.ts",
+        "src/stage-1-settings.ts",
+        "src/parsing-profile.ts",
+        "src/generated/*.ts",
+        "test/**/*.test.{ts,mjs}"
+      ],
       "project": ["src/**/*.{ts,mjs}", "test/**/*.{ts,mjs}"]
     }
   }

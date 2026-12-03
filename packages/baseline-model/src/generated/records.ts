@@ -523,3 +523,11 @@ export type baselineText = string;
 export type discoveryReference = string;
 
 export type discoveryText = string;
+
+export type findingsCount = number;
+
+export type findingsLine = number;
+
+export type findingsReference = string;
+
+export type findingsText = string;

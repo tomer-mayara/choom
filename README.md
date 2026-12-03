@@ -98,8 +98,8 @@ or interface Overview, and Back returns to the component entry.
 Version 5 retains version 4 and lets a component's membership also name
 symbols in a file, such as `computePrice` in `billing/invoice.ts`. Component
 details list them under **Membership → Symbols**. The viewer checks their syntax.
-Stage 5 checks each symbol against the saved snapshot. New project-keyed runs
-carry these selectors in version 6. Try the
+Stage 5 of the retired six stages checked each symbol against the saved snapshot.
+Version 6 can carry these selectors too. Try the
 [symbol membership example](test/fixtures/baseline-viewer/symbol-membership.yaml).
 Versions 1 and 2 keep their strict fields. An interface's **Original record** disclosure retains all saved
 values, including documentation and statement references.
@@ -362,7 +362,6 @@ that a run published, which has no parent. See
 | `bun run check` | TypeSpec and implementation conformance, type checks, lint, unit tests, behavioral tests, cookbook policies, dependency boundaries, unused code, and duplication |
 | `bun run test` | Native Bun and Happy DOM unit tests in separate processes, then `test:integration` |
 | `bun run test:integration` | Node 26 imports `@choom/baseline-model` with no build step and validates a reviewed baseline; the producer record validator runs with the shared baseline rules |
-| `bun run test:producer:docker` | Producer checks that need a Docker engine: the Stage 4 graph image and `@docker` Cucumber scenarios; not part of `bun run check` |
 | `bun test` / `bun run test:watch` | Focused architecture-model tests in native Bun |
 | `bun run check-types` | Alias for the native TypeScript compiler check |
 | `bun run test:behavior` | Baseline and boundary Cucumber scenarios (no browser) |
@@ -415,8 +414,9 @@ bun test ./packages/producer/test/integration/records/starter-baseline.test.ts
 bun run test:e2e --name "starter baseline"
 ```
 
-The suite checks the example with the path rule of the producer's code mapping
-check, which `pathOwners` in `code-units.ts` holds.
+The suite checks the example with the path rule of the producer, which
+`pathOwners` in `code-units.ts` holds. The component pass gives each file its
+owner with the same rule.
 
 Run the focused side-panel checks with:
 
@@ -477,12 +477,10 @@ It also runs `packages/producer/test/integration/records`, where the producer
 record validator runs with the shared baseline rules of `@choom/baseline-model`.
 The same folder holds the suites of the `baseline decide` and `baseline next` commands,
 and the suite that checks the direct owners of the built-in example.
-Run all suites from the repository root.
-`bun run test:producer:docker` runs `packages/producer/test/integration/docker`
-and the `docker` Cucumber profile. These suites need a Docker engine and stop
-with a "need Docker" message without one; the CI `producer` job runs them.
-Cucumber loads `test/steps`; its default/native profile excludes `@browser`,
-`@packaged` and `@docker`. `test:e2e` runs browser acceptance against a fresh
+Run all suites from the repository root. No check of the repository needs a
+Docker engine.
+Cucumber loads `test/steps`; its default/native profile excludes `@browser` and
+`@packaged`. `test:e2e` runs browser acceptance against a fresh
 production build.
 The browser runner forwards Cucumber arguments such as `--tags` and `--format`.
 Failed browser scenarios retain screenshots and traces under `test-results/`.
@@ -538,153 +536,19 @@ bun run test:e2e --tags @ep-06
 bun run test:behavior:packaged --tags @ep-06
 ```
 
-Run the Stage 6 system-entry publication check with:
-
-```sh
-bun test ./packages/producer/test/interface/entry-points/producer-publication.test.mjs
-```
-
-It opens the fixed version 4 baseline through the public decoder and checks the
-producer's mapping and evidence rules against a frozen Stage 5 packet. The
-[record format](docs/design/app-a/record-format.md#version-4-system-entry-points)
-describes the review and publication requirements.
-
-The Stage 6 suites run preflight, start, check, finish and verify on the Stage 6
-producer fixture through the command line. They record each result, the
-receipts, the prepared and fixed records, the completed run manifest with its
-run summary, the refusals with their messages, a finish or verify after
-ts-morph changed in a copied tool checkout, and a start or finish that
-fails after it wrote files. For a failure, a fault double
-(`packages/producer/test/support/doubles/stage-6-faults.ts`) runs as a Node
-preload in the helper process and makes one file operation fail. Run them with:
-
-```sh
-bun test ./packages/producer/test/interface/stage-6
-```
-
-Stage 2 finish, the Stage 3 finalizer and the Stage 4/5 publisher publish their
-working drafts as one update (`draft-update.ts`): they save each new draft as a
-temporary file, and replace the drafts one by one, `run.yaml` last. When a step
-fails before `run.yaml` is replaced, the update gives each replaced draft its
-bytes from before, removes its temporary files and names each file that another
-writer changed. The rollback suites use a fault double in the same way
-(`packages/producer/test/support/doubles/draft-faults.ts`). Run them with:
-
-```sh
-bun test ./packages/producer/test/unit/draft-update.test.ts
-bun test ./packages/producer/test/interface/stage-2/rollback.test.ts ./packages/producer/test/interface/stage-3/rollback.test.ts ./packages/producer/test/interface/stage-4/publication-rollback.test.ts
-```
-
-The same publishers register every file of the attempt folder. So each attempt
-file must be a phase receipt, a file that a receipt names, or a file that the
-stage names itself, such as the review packet and the command log. The
-publishers refuse any other file and name it. The rule is in
-`saved-attempt-files.ts`. Run its unit test with:
-
-```sh
-bun test ./packages/producer/test/unit/saved-attempt-files.test.ts
-```
-
-Stage 6 saves the fixed discovery result with `formatVersion: 2`: the reviewed
-working discovery, `baselineRef`, and `baselineDigest`, the SHA-256 of the bytes
-of the fixed baseline file that it saves. `fixedDiscovery` in `stage-6-records.ts`
-makes the record. Stage 6 `verify` runs the shared record checks on the saved
-fixed records with the bytes of the saved baseline file, and refuses a discovery
-result whose baseline ID or digest does not match. The reviewed Stage 5 proposal
-uses version 1. Stage 6 `finish` writes the same version 2 bytes to the run-root
-and fixed discovery files. The [record format](docs/design/app-a/record-format.md#fixed-discovery-result)
-gives the fields. The `@producer` scenarios save a Stage 6 result through the
-command line and check its digest, and refuse a run whose discovery result names
-another digest or whose saved baseline file changed. Run the focused checks of
-the discovery digest with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/integration/records/fixed-discovery.test.ts ./packages/producer/test/integration/records/stage-6-records.test.ts
-bun test ./packages/producer/test/interface/stage-6
-```
-
-Each Stage 6 action also checks the fixed discovery result with the discovery
-contract of the viewer (`validateDiscoveryResult`), before it saves a file, and
-`verify` checks the saved file again. Stage 6 writes the file as YAML without
-aliases and reads the exact bytes back with the bounded YAML profile of the
-viewer (`fixedDiscoveryYaml` and `readFixedDiscoveryYaml`), and `verify` reads the
-saved file in the same way. So Stage 6 never publishes a result that the viewer
-refuses, such as a question with another field or a file with more than 250,000
-lines. The fixed-discovery suite checks the refusals of the contract, the Stage 6
-refusal suite refuses a file over the YAML limits and a saved file with an
-alias, and the viewer-discovery suite opens the saved result of the Stage 6
-producer fixture with the viewer codec, also when its working discovery repeats
-a list through a YAML alias:
-
-```sh
-bun test ./packages/producer/test/integration/records/fixed-discovery.test.ts ./packages/producer/test/integration/records/viewer-discovery.test.ts
-bun test ./packages/producer/test/interface/stage-6/refusals.test.ts
-```
-
-Stages 1 to 5 check each question and gap with the same rules
-(`validateQuestionsAndGaps`) where it enters the run: Stage 1 finish, Stage 2
-plan and finish, the Stage 3 finalizer and the shared record checks of the
-Stage 4/5 publisher. Run the focused checks with:
-
-```sh
-bun test ./packages/baseline-model/test/unit/discovery-result.test.ts ./packages/producer/test/integration/records/fixed-discovery.test.ts
-bun test ./packages/producer/test/interface/stage-1/review-checks.test.ts ./packages/producer/test/interface/stage-2/plan-checks.test.ts ./packages/producer/test/interface/stage-2/finish-checks.test.ts ./packages/producer/test/interface/stage-3/finish-checks.test.ts
-```
-
-The shared record checks of Stages 4 to 6 also check that each question and gap
-subject names something of the run (`SubjectChecker` in `record-subjects.ts`): a
-file of the snapshot, a folder of the snapshot written as `<folder>/**`, the
-snapshot ID, a question or gap, an entry candidate of an entry analysis that the
-run registers or of the record that the stage checks (`entryCandidates`), or a
-baseline item by the rule of the viewer (`SubjectItems`). The
-rule is the same for a gap that a stage copies from a tool record: such a gap
-names a missing input in its reason. Stage 1 finish, Stage 2 plan and finish and
-the Stage 3 finalizer check the records that they add in the same way. The
-Stage 3 finalizer also checks the subjects of each inspection priority. Before
-Stage 4 the baseline has no items, and Stage 2 adds the first entry candidates
-(`SubjectChecker.beforeBaseline` and `SubjectChecker.forEntryRecord`). The
-[record format](docs/design/app-a/record-format.md#ids-and-evidence) gives the
-rule. They also check that each step of an inspected path cites a reviewed range
-of the selected history by its ID, as a behavior entry and a resource access
-observation do, so that an excerpt that no review read does not support a step.
-Each component of the path must own code that a reviewed range cited by the
-steps covers ([discovery](docs/design/app-a/record-format.md#discovery)). Run
-the focused checks with:
-
-```sh
-bun test ./packages/producer/test/unit/record-subjects.test.ts ./packages/producer/test/unit/stage-1-gaps.test.ts ./packages/baseline-model/test/unit/subject-items.test.ts
-bun test ./packages/producer/test/integration/records/stage-6-records.test.ts ./packages/producer/test/interface/stage-4/publication.test.ts
-bun test ./packages/producer/test/interface/stage-1/review-checks.test.ts ./packages/producer/test/interface/stage-2/plan-checks.test.ts ./packages/producer/test/interface/stage-2/finish-checks.test.ts ./packages/producer/test/interface/stage-3/finish-checks.test.ts
-```
-
-An analysis that did not run needs a gap that cites its record. Stage 2 `run`
-saves the gaps that the Knip outcomes require in `required-gaps.json`: one for a
-preflight that marked the Knip profile unsupported, and one for each Knip mode
-that failed or was skipped (`tool-gaps.ts`). Stage 2 finish refuses an analysis
-that leaves out or changes a required gap. No ID form is reserved
-([record format](docs/design/app-a/record-format.md#required-gaps)).
-The Stage 3 finalizer refuses an analysis without a gap that cites the symbol
-mentions record when the mentions are unavailable or skipped (`result-gaps.ts`).
-The shared record checks of Stages 4 to 6 check the Knip records of the selected
-entry analysis again. Run the focused checks with:
-
-```sh
-bun test ./packages/producer/test/unit/tool-gaps.test.ts ./packages/producer/test/integration/records/stage-6-records.test.ts
-bun test ./packages/producer/test/interface/stage-2/required-gaps.test.ts ./packages/producer/test/interface/stage-2/finish-checks.test.ts ./packages/producer/test/interface/stage-3/finish-checks.test.ts
-```
-
-Stage 4 `collect` also saves `required-gaps.json` (`candidate-gaps.ts`). It holds
-one gap for each gap that the behavior entry or resource access candidates list,
-and one for a partial candidate record. The Stage 4/5 publisher refuses a Stage 4
-or Stage 5 packet that leaves out or changes one of these gaps
-([record format](docs/design/app-a/record-format.md#required-gaps-of-the-candidate-records)).
-Run the focused checks with:
-
-```sh
-bun test ./packages/producer/test/unit/candidate-gaps.test.ts ./packages/producer/test/unit/record-subjects.test.ts
-bun test ./packages/producer/test/interface/stage-4/required-gaps.test.ts ./packages/producer/test/interface/stage-5/required-gaps.test.ts
-```
+The producer helpers run the pass workflow of the
+[producer guide](docs/design/app-a/start-here.md). Stage 1 (`stage-1`) captures
+the snapshot, collects its settings and saves the review of the file roles. The
+passes `components`, `interfaces`, `call-graph`, `comparison` and `save` follow.
+They recover the components and their public interfaces, and compare a call graph
+with this model. The save pass saves the fixed baseline, the fixed discovery
+result, the fixed findings record and the report. Ticket R1 of
+[CR-006](docs/change-requests/CR-006-component-passes-and-leak-findings.md)
+retired the six stages: `stage-1 start` refuses `CHOOM_WORKFLOW=stages`, and each
+pass command refuses a run of the six stages. The producer checks need no Docker
+engine. The [pass records](docs/design/app-a/pass-records.md) give each record of
+the passes. The [record format](docs/design/app-a/record-format.md) gives the
+Stage 1 records, the run manifest and the baseline format.
 
 The producer interface tests also run in `check:contracts`. The duplication tests execute the
 pinned detector on saved fixtures and use recorded review inputs; they do not
@@ -699,213 +563,43 @@ bun test ./packages/producer/test/unit ./packages/producer/test/integration/reco
 bun run producer --help
 ```
 
-The `@producer` scenarios save a Stage 6 result from a reviewed fixture through
-the producer command line, and open the saved baseline with the viewer's decoder
-and display limits. They refuse a Stage 4 draft that uses the baseline ID as a
-model ID. They also check that Stage 1 start records the
+The `@producer` scenarios run Stage 1 and each pass through the producer command
+line on small seeded repositories. They check that Stage 1 start records the
 producer code, and that a later action refuses the run after that code changed.
 They refuse a Stage 1 review whose saved LLM response holds a hidden reasoning
-block, and accept a visible response. They check that the Stage 1 settings record
-of a snapshot without compiler settings names the Choom parsing profile, its
-assumptions and a gap. They check that the Stage 1 capture of a Git repository
-records its commit and a changed file, and that a folder without Git is captured
-with a gap. They search a saved snapshot with the Stage 3 text search and check
-that the record lists each match with its file, line and text, the searched scope
-and the ripgrep version, and that a search with no match names the searched files
-and the capture exclusions. They list the exports of a snapshot file with the
-Stage 3 exports action and check each kind and source range, and that a
-declaration file that the compiler settings name and the capture did not save is
-a gap of an open project. They ask Stage 4 inspect for the references to a
-function and check the importing files with their ranges and the compiler
-settings of the query, and that a computed import is an unresolved possible use
-that makes the list partial. They build the Stage 4 graph of small packages and check
-that a JavaScript file gets the target of the condition of its syntax, that
-TypeScript that compiles to CommonJS gets the `require` target and no
-`pre-compilation-only` mark, and that TypeScript that compiles to an ES module
-keeps the `import` target. The unit suites check the producer code digest and record, the
-command mapping, the check of the visible LLM response and the call record, the
-parsing profile, the settings collector, the Git identity, the capture exclusion
-rules, the installed ripgrep program, the text search, the snapshot project, the
-export list, the references to a symbol and their unresolved loading sites,
-the Stage 4 graph profile, the module kinds, the profile checks of the
-Stage 4 graph helper and the skip reasons of the Stage 5 syntax
-query. The integration suite checks the shared record validator
-with the shared baseline rules of `@choom/baseline-model`: the producer profile, the
-shared-rule messages, the reserved IDs, the run checks and the bounded YAML
-reader. The interface suites run each helper with no
-action or an unknown action, check that each stage start saves its documents and
-no producer code, refuse each stage action when the run's producer code record is
-missing or does not match, and run the graph fixture, Knip image check, inventory
-view, recovery check and duplication start without Docker. They need `python3`
-and `git` on `PATH`. Docker-based Knip and graph runs are not part of these checks.
-
-The Stage 1 and Stage 2 interface suites run each stage through its commands on
-small fixtures. Python test doubles in `packages/producer/test/support/doubles/`
-take the place of `rsync` and Docker. The `rsync` double applies the capture
-exclusion rules in the forms that Stage 1 uses. The Stage 1 suites run the real
-Git on temporary repositories. The suites record the capture, the Git identity
-record, the settings record, the Knip profile, the preflight and tool image
-decisions, the Knip receipts, the finish checks, the recovery capture and the
-input consolidation.
-They also show that each action after start refuses the run after a producer code
-file changed in a copied tool checkout. Run them with:
+block, and accept a visible response. They check the settings record of a
+snapshot without compiler settings, the Git identity of a capture, the subjects of
+the Stage 1 questions and gaps, and the refusal of `CHOOM_WORKFLOW=stages`. The
+scenarios of CR-006 check the component pass, the interface pass and its freeze,
+the call graph, the comparison with its leak review, and the save pass with its
+four fixed files. The interface suites in `packages/producer/test/interface/passes`
+run each action of each pass on a seeded run, with its refusals. The Stage 1
+suites run Stage 1 through its commands on small fixtures, and the real Git on
+temporary repositories. A Python test double in
+`packages/producer/test/support/doubles/` takes the place of `rsync` and applies
+the capture exclusion rules in the forms that Stage 1 uses. The interface suites
+run each helper with no action or an unknown action. They check that Stage 1
+start saves its cookbook and no producer code. They refuse an action when the
+producer code record of the run is missing or does not match. They also run the
+recovery check and the duplication start. They need `python3` and `git` on
+`PATH`. Run the focused checks of Stage 1 and of the passes with:
 
 ```sh
-bun test ./packages/producer/test/interface/stage-1 ./packages/producer/test/interface/stage-2
-```
-
-The Stage 3 suite finishes a Stage 2 attempt through its commands, then runs
-Stage 3 start, collect, save-review and the finalizer. It records a published
-attempt, verify, and the finalizer refusals. It records the files that start,
-collect, excerpt and save-review save and their refusals, and the loading search
-of other source forms. It runs the text search
-with the real ripgrep on a snapshot with hidden, ignored, binary, compressed,
-linked and large files, and its refusals. It runs the exports action with the
-real ts-morph for a configuration, the parsing profile and the fallback, with its
-gaps and refusals, and shows that a later action refuses a changed ts-morph in a
-copied tool checkout. Run it with:
-
-```sh
-bun test ./packages/producer/test/interface/stage-3
-```
-
-The Stage 4 start suite records the graph profile for parsed compiler settings,
-for the Choom parsing profile and for the configuration-free fallback, the
-snapshot preflight, and the toolchain and graph refusals without Docker. The
-Stage 4 publication suite prepares a run after Stage 3, runs Stage 4 start
-and the source collection, and writes the toolchain and graph receipts that need
-Docker. The Stage 4/5 publisher checks, publishes and verifies the reviewed
-packet, and refuses a component ID equal to the baseline ID without writing.
-When it publishes, it writes the run summary, `coverage` in `run.yaml`, for the
-new records: the file count of the inventory, the entry analysis and code
-mapping of the attempt, and the record counts of the questions and gaps, which
-keep their history and linked notes. `progress` has the state of each stage.
-`verify` makes the summary again and refuses a different one. The other
-publishers of Stages 1, 2, 3 and 6 write the summary of their records in the
-same way (`packages/producer/src/run-summary.ts`). Because `finish` registers every
-attempt file, the publisher refuses an attempt file that no producer action
-saved, in `check`, `finish` and `verify`.
-The Stage 4 inspection suite runs the source collection and the excerpt action on
-that attempt: each kind of source site with its lines, the parser record with the
-ts-morph and TypeScript versions, the source forms, a file with a byte order mark,
-the first excerpts and their skip reasons, and the refusals. It shows that a later
-action refuses a changed ts-morph in a copied tool checkout.
-The Stage 4 references suite runs the references action on such an attempt, and
-the publication suite checks the excerpt and references receipts and a citation
-of a reference.
-Run the checks of the shared baseline rules in the producer with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/integration/records ./packages/producer/test/interface/stage-4
-bun test ./packages/producer/test/interface/entry-points/producer-publication.test.mjs
-```
-
-The Stage 4 graph helper `stage-4-graph.ts` is TypeScript. The graph container
-gets only this file, as `/producer/stage-4-graph.mts`, and Node runs it as an ES
-module with type stripping. The graph helper suite runs it as a command: the
-usage and tool folder refusals, and that a graph profile run always uses the tool
-folder of the image. The local checks run its fixture with the checkout's
-dependency-cruiser, also from a copy of the helper alone in a folder with no
-`package.json`, as the container gets it. The graph passes suite runs Stage 4
-start and the helper's `collect` on three small packages whose dependency has
-separate import and require targets (`test/fixtures/module-kinds/`). It records
-the passes and edges: the CommonJS pass gives TypeScript that compiles to CommonJS
-the `require` target, and the edges of JavaScript and of ES module TypeScript keep
-the condition of their syntax. The CommonJS pass suite runs the three passes on a
-file with every import form, with `module: commonjs` and with `nodenext`. The unit
-suites record the module kind rule (`stage-4-module-kinds.ts`), the passes and
-module kinds of the graph profile, and the profile checks of the helper. The
-Docker suite checks that the image runs the helper, with its CommonJS fixture
-pass, and writes no stderr. Run the graph helper and module kind checks with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/stage-4-module-kinds.test.ts ./packages/producer/test/unit/stage-4-graph-profile.test.ts ./packages/producer/test/unit/stage-4-graph.test.ts
-bun test ./packages/producer/test/interface/stage-4/graph-helper.test.ts ./packages/producer/test/interface/stage-4/graph-passes.test.ts ./packages/producer/test/interface/stage-4/graph-commonjs-pass.test.ts ./packages/producer/test/interface/local-checks.test.ts
-bun run test:producer:docker
-```
-
-The Stage 5 suite publishes the Stage 4 fixture with more snapshot files, then
-runs Stage 5 start, collect and excerpt, and a parts request before collect.
-It records the handoff with the pinned
-tool versions, the query scope, each kind of syntax candidate with its scope and
-lines, the parser diagnostics, the skipped files and the limits, the owner-null
-units, the coverage, the excerpts and the refusals. It shows that a later action
-refuses a changed ts-morph in a copied tool checkout. A unit suite gives the
-syntax query the skip reasons that a published Stage 4 run cannot have. Run them
-with:
-
-```sh
-bun test ./packages/producer/test/interface/stage-5 ./packages/producer/test/unit/stage-5-query.test.ts
-bun test ./packages/producer/test/interface/stage-4/inspect.test.ts
-```
-
-In Stage 5, the symbol selectors of a version 5 or 6 baseline divide a file into code
-units: one unit for each named top-level symbol and one rest unit for all other
-text. `divideFile` in `code-units.ts` finds the parts in the syntax tree of the
-saved file and runs no code. The shared record checks (`record-code-mapping.ts`)
-divide each such file again and refuse a code mapping whose units differ, with the
-units that the file must have. They divide with the ts-morph whose module files
-the stage start pinned (`ts-morph-modules.ts`): the Stage 4/5 publisher checks the
-files against the Stage 5 start handoff, and Stage 6 against its own start, and
-both refuse a changed file. Stage 4 keeps whole files. The
-[record format](docs/design/app-a/record-format.md#divided-files) gives the shape
-and the rules. The `@producer` scenarios check a Stage 5 packet that divides a file
-through the command line. Run the focused checks of the code units with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/code-units.test.ts ./packages/producer/test/unit/record-code-mapping.test.ts ./packages/producer/test/unit/snapshot-project.test.ts
-bun test ./packages/producer/test/unit/ts-morph-modules.test.ts
-bun test ./packages/producer/test/integration/records/code-units.test.ts ./packages/producer/test/integration/records/stage-6-records.test.ts
-bun test ./packages/producer/test/interface/stage-5/code-units.test.ts ./packages/producer/test/interface/stage-4/code-units.test.ts
-```
-
-After Stage 5 collect, `stage-5 parts PATH SYMBOL [SYMBOL ...]` divides one file
-by the named symbols, as the symbol selectors do, and saves `parts-NNN.json`: each
-part with the ranges of its code unit and its dependencies, and the dependencies
-at file level with their reasons. `part-dependencies.ts` places each loading site
-of the file. An import belongs to the part that holds all the uses of its names,
-which the type checker of the saved file finds (`checkSnapshotText` in
-`snapshot-project.ts`). An import with uses in several parts or none stays at file
-level as `shared` or `unreferenced`, and a side-effect import or a site with a
-computed module name as `not-resolved`. Any other site belongs to the part that
-holds it. The Stage 4/5 publisher checks the receipt of each parts request. The
-[record format](docs/design/app-a/record-format.md#dependencies-of-file-parts)
-gives the fields. The `@producer` scenarios ask for the parts of a divided file
-through the command line. Run the focused checks of the dependencies of file
-parts with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/part-dependencies.test.ts ./packages/producer/test/unit/stage-5-parts.test.ts ./packages/producer/test/unit/snapshot-project.test.ts ./packages/producer/test/unit/record-code-mapping.test.ts
-bun test ./packages/producer/test/interface/stage-5/parts.test.ts ./packages/producer/test/interface/stage-5/commands.test.ts ./packages/producer/test/interface/commands.test.ts
-```
-
-Each stage that saves an LLM call record refuses a saved response with a hidden
-reasoning block and a call record without `hiddenReasoning: not-saved`: Stage 1
-finish, Stage 2 plan, save-review and finish, the Stage 3 finalizer, the Stage 4/5
-publisher and the Stage 6 readiness review. Run the focused checks of the visible
-LLM response with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/llm-response.test.ts ./packages/producer/test/integration/records
-bun test ./packages/producer/test/interface/stage-1 ./packages/producer/test/interface/stage-2 ./packages/producer/test/interface/stage-3 ./packages/producer/test/interface/stage-4
+bun test ./packages/producer/test/interface/stage-1 ./packages/producer/test/interface/recover-capture.test.ts
+bun test ./packages/producer/test/interface/passes
 ```
 
 Without project settings, Stage 1 names the Choom parsing profile
 `choom-default-v1` in the settings record, with its assumptions and a
 `no-project-settings` gap. Stage 1 finish adds that gap to the discovery gaps,
-and Stage 4 start parses the source with the profile's options.
-The [record format](docs/design/app-a/record-format.md#settings-record) gives the
-fields. Run the focused checks of the named parsing profile with:
+and the interface pass and the call graph parse the source with the profile's
+options. The [record format](docs/design/app-a/record-format.md#settings-record)
+gives the fields. Run the focused checks of the named parsing profile with:
 
 ```sh
 bun run test:behavior --tags @producer
 bun test ./packages/producer/test/unit/parsing-profile.test.ts ./packages/producer/test/unit/stage-1-settings.test.ts ./packages/producer/test/unit/stage-1-gaps.test.ts ./packages/producer/test/unit/stage-4-graph-profile.test.ts
-bun test ./packages/producer/test/interface/stage-1 ./packages/producer/test/interface/recover-capture.test.ts ./packages/producer/test/interface/stage-4
+bun test ./packages/producer/test/interface/stage-1 ./packages/producer/test/interface/recover-capture.test.ts
 ```
 
 Stage 1 capture records the Git identity of the target in
@@ -924,156 +618,47 @@ bun test ./packages/producer/test/unit/stage-1-git.test.ts ./packages/producer/t
 bun test ./packages/producer/test/interface/stage-1
 ```
 
-Stage 3 `text-search` searches the text of the saved snapshot with ripgrep from
-`@vscode/ripgrep`. It passes `--no-config`, `--hidden`, `--no-ignore` and the
+Stage 1 finish checks each question and gap with the discovery contract of the
+viewer (`validateQuestionsAndGaps`) before it saves it, because the later passes
+keep each question and gap unchanged. It also checks that each subject names
+something of the run (`SubjectChecker` in `record-subjects.ts`): a file of the
+snapshot, a folder of the snapshot written as `<folder>/**`, the snapshot ID, or
+a question or gap. The
+[record format](docs/design/app-a/record-format.md#ids-and-evidence) gives the
+rule. Run the focused checks with:
+
+```sh
+bun test ./packages/producer/test/unit/record-subjects.test.ts ./packages/producer/test/unit/stage-1-gaps.test.ts ./packages/baseline-model/test/unit/subject-items.test.ts
+bun test ./packages/producer/test/interface/stage-1/review-checks.test.ts
+```
+
+Stage 1 finish and the `finish` action of each LLM pass refuse a saved response
+with a hidden reasoning block and a call record without
+`hiddenReasoning: not-saved` (`llm-response.ts`). The
+[record format](docs/design/app-a/record-format.md#visible-llm-response) gives
+the forms that the check refuses. Run the focused checks of the visible LLM
+response with:
+
+```sh
+bun run test:behavior --tags @producer
+bun test ./packages/producer/test/unit/llm-response.test.ts
+bun test ./packages/producer/test/interface/stage-1 ./packages/producer/test/interface/passes
+```
+
+The `search` action of an LLM pass searches the text of the saved snapshot with
+ripgrep from `@vscode/ripgrep` (`stage-3-text-search.ts`, which the retired
+Stage 3 also used). It passes `--no-config`, `--hidden`, `--no-ignore` and the
 snapshot root as the only path, never follows links or decompresses files, and
-removes `RIPGREP_CONFIG_PATH`. Each search saves a tool-call record with the
-query, the ripgrep version and arguments, the searched scope with the capture
-exclusions, the limits, the outcome (`match`, `no-match` or `truncated`), the
-matches and the digests of the raw output. The
-[Stage 3 cookbook](docs/design/app-a/step-3-cookbook.md#search-the-snapshot-text)
-gives the arguments and the fields. Run the focused checks of the text search with:
+removes `RIPGREP_CONFIG_PATH`. Each search saves a record with the query, the
+ripgrep version and arguments, the searched scope with the capture exclusions,
+the limits, the outcome (`match`, `no-match` or `truncated`) and the matches.
+The [pass records](docs/design/app-a/pass-records.md#search-records) give the
+arguments and the fields. Run the focused checks of the text search with:
 
 ```sh
 bun run test:behavior --tags @producer
 bun test ./packages/producer/test/unit/ripgrep.test.ts ./packages/producer/test/unit/stage-3-text-search.test.ts ./packages/producer/test/unit/stage-1-exclusions.test.ts
-bun test ./packages/producer/test/interface/stage-3
-```
-
-Stage 3 `exports PATH` lists the exports of one indexed JavaScript or TypeScript
-file of the saved snapshot. It opens a ts-morph project on an in-memory file
-system that holds only the indexed snapshot files, each checked against its
-inventory digest, and it never reads the disk outside them. The compiler settings
-of the file are chosen as for the Stage 4 graph groups: the first fully parsed
-configuration of `settings-001` that selects the file, else the named Choom
-parsing profile, else no settings. Each request saves `exports-NNN.json` with the
-settings and their reference, the ts-morph and TypeScript versions, the exports
-with their kinds and source ranges, the compiler inputs that the snapshot does not
-hold as gaps, and the requests for paths outside the snapshot. The source queries
-of Stage 3 `collect`, Stage 4 `stage-4-inspect collect` and Stage 5 `collect`
-parse their files with the same project, without compiler settings. The
-[Stage 3 cookbook](docs/design/app-a/step-3-cookbook.md#list-the-exports-of-a-source-file)
-gives the fields. Run the focused checks of the snapshot project and the exports
-with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/snapshot-project.test.ts ./packages/producer/test/unit/snapshot-exports.test.ts ./packages/producer/test/unit/stage-4-graph-profile.test.ts ./packages/producer/test/unit/stage-1-settings.test.ts
-bun test ./packages/producer/test/interface/stage-3
-```
-
-Stage 4 `stage-4-inspect references PATH SYMBOL` lists the references to a
-top-level symbol of a source file of the graph scope, after `collect`. It opens
-the same snapshot project with the files of the import pass of the graph group
-that holds the file, and with the compiler settings of that group, chosen by the
-same rule as Stage 3 `exports`, and with the module format that the compiler
-gives each file. The TypeScript type checker follows renamed imports and exports,
-`export * from`, namespace imports, the local names of a destructured module
-object and the other aliases to the declaration. Each request saves
-`references-NNN.json` with the settings, the scope, the tool versions, the
-declarations, each reference with its kind, range and local name, and as
-unresolved entries, each with its reason, the loading sites of the scope with a
-computed module name, the `require` calls of its TypeScript files and the relative
-imports and `paths` aliases that the compiler settings do not resolve;
-`completeness` is `partial` when there is one. `complete-within-scope` means only
-that no unresolved entry was found. The
-[Stage 4 cookbook](docs/design/app-a/step-4-cookbook.md#find-the-references-to-a-symbol)
-gives the fields. Run the focused checks of the references with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/snapshot-references.test.ts ./packages/producer/test/unit/stage-4-references.test.ts
-bun test ./packages/producer/test/interface/stage-4/references.test.ts ./packages/producer/test/interface/stage-4/publication.test.ts ./packages/producer/test/interface/stage-3/exports.test.ts
-```
-
-Stage 4 `stage-4-inspect collect` also applies the pinned list of Choom behavior
-entry rules (`packages/producer/rules/behavior-entry-rules.yaml`, with its
-[contract](cookbook/interfaces/behavior-entry-rules.tsp)) to the source files of
-the graph scope and to the `package.json` files of the snapshot.
-Stage 4 start saves a copy of the list and its SHA-256, and each
-later Stage 4 action refuses a changed list. Each candidate in
-`behavior-entry-candidates.json` names its rule, its call site, its name or `null`
-with a reason, its handler range or `null` with a reason, its role and
-`found: syntax-rule`: a candidate is not a proven entry. The Stage 4 entry
-analysis names the record, and the shared record checks check its ranges against
-the saved snapshot. The `@producer` scenarios collect the candidate of an
-Express route and of a route whose name the code makes at run time, the
-route candidates of an Express router, a Fastify server and a Hono app, the
-start sites of a worker thread and a BullMQ queue worker, and the entries of a
-Vite settings file, with a gap for an entry that the code computes.
-They also collect the commands of a commander program and a yargs program, and
-the bin commands of a package, each linked to the file that it runs only with evidence. The
-[Stage 4 cookbook](docs/design/app-a/step-4-cookbook.md#find-the-behavior-entry-candidates)
-gives the rules and their limits. Each call rule of the list needs a sample call
-from the documentation of its library, each settings-literal rule a sample
-settings file in the form that the documentation of its tool shows,
-and each package-bin rule a sample package.json from the npm documentation, in
-`packages/producer/test/unit/behavior-entry-rule-samples.test.ts`. Run the focused
-checks of the behavior entry candidates with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/behavior-entry-rules.test.ts ./packages/producer/test/unit/behavior-entry-calls.test.ts ./packages/producer/test/unit/behavior-entry-settings.test.ts ./packages/producer/test/unit/stage-4-behavior-entries.test.ts ./packages/producer/test/unit/record-behavior-candidates.test.ts
-bun test ./packages/producer/test/unit/behavior-entry-bins.test.ts
-bun test ./packages/producer/test/unit/behavior-entry-rule-samples.test.ts
-bun test ./packages/producer/test/interface/behavior-entry-rules.test.ts ./packages/producer/test/interface/stage-4/behavior-entries.test.ts ./packages/producer/test/interface/stage-4/publication.test.ts
-bun test ./packages/producer/test/interface/stage-4/rule-lists.test.ts
-bun test ./packages/producer/test/interface/stage-4/rule-scope.test.ts
-bun test ./packages/producer/test/integration/records/stage-6-records.test.ts
-```
-
-Stage 2 runs Knip 6.44.1 with every plugin turned off, so Knip loads no settings
-file of the target. A plugin set to `{ config: [] }` can still load a settings file
-that a package script or a second plugin names, as
-`packages/producer/test/interface/stage-2/knip-plugin-settings.test.ts` records. In
-place of the plugins, Stage 2 prepare copies the default `entry` and `production`
-patterns of each Knip plugin that a dependency of a workspace manifest turns on, from
-the plugin definitions of the installed Knip (`stage-2-plugin-patterns.ts`), into
-the entry patterns of the workspace. `preflight.json` records each copied pattern
-with its plugin, dependency and manifest (`pluginEntryPatterns`), and each pattern
-and plugin that it does not copy, with the reason. Knip's report lists issues, not
-entries, so Stage 4 collect (`stage-4-plugin-entries.ts`) lists each indexed file
-that a copied pattern selects as a behavior entry candidate with
-`found: knip-plugin-pattern`, after the syntax-rule candidates. The shared record
-checks check its source against the preflight record. The `@producer @docker`
-scenarios run Stage 2 with the pinned Knip image, then Stage 3 and Stage 4 collect,
-on a Next.js app and on a Vite app whose settings file is a probe script; the CI
-`producer` job runs them. The native interface test runs the same profile with the
-local Knip. The [Stage 2 cookbook](docs/design/app-a/step-2-cookbook.md#knip-plugin-patterns)
-gives the rules and their limits. Run the focused checks of the Knip plugin patterns
-with:
-
-```sh
-bun test ./packages/producer/test/unit/stage-2-plugin-patterns.test.ts ./packages/producer/test/unit/stage-4-plugin-entries.test.ts ./packages/producer/test/unit/record-behavior-candidates.test.ts
-bun test ./packages/producer/test/interface/stage-2/knip-plugin-settings.test.ts ./packages/producer/test/interface/stage-2/knip-plugin-patterns.test.ts ./packages/producer/test/interface/stage-2/entry-analysis.test.ts ./packages/producer/test/interface/stage-4/plugin-entries.test.ts
-bun run test:producer:docker
-```
-
-Stage 4 `stage-4-inspect collect` also applies the pinned list of Choom resource
-access rules (`packages/producer/rules/resource-access-rules.yaml`, with its
-[contract](cookbook/interfaces/resource-access-rules.tsp)) to the source files of
-the graph scope. Stage 4 start saves a copy of the list and its SHA-256, and each
-later Stage 4 action refuses a changed list. A rule finds a call whose receiver comes
-from its import (`receiver-import`) or has a declared type of that import, such as a
-parameter `db: Knex` (`receiver-type`). Each candidate in
-`resource-access-candidates.json` names its operation, its name or `null` with a
-reason, an identity that is inferred from the name and is not proven, and its source
-context; it names no owner. Each resource call site of `source-sites.json` that no
-rule found stays in the record with confidence `name-only`. The Stage 4 resource
-observations name the record, and the shared record checks check it against the
-saved snapshot. The `@producer` scenario collects a write to the invoices table
-through a typed Knex client. The
-[Stage 4 cookbook](docs/design/app-a/step-4-cookbook.md#find-the-resource-access-candidates)
-gives the rules and their limits. Run the focused checks of the resource access
-candidates with:
-
-```sh
-bun run test:behavior --tags @producer
-bun test ./packages/producer/test/unit/resource-access-calls.test.ts ./packages/producer/test/unit/stage-4-resource-access.test.ts ./packages/producer/test/unit/record-resource-candidates.test.ts
-bun test ./packages/producer/test/interface/resource-access-rules.test.ts ./packages/producer/test/interface/stage-4/resource-access.test.ts ./packages/producer/test/interface/stage-4/publication.test.ts
-bun test ./packages/producer/test/interface/stage-4/rule-lists.test.ts
-bun test ./packages/producer/test/interface/stage-4/rule-scope.test.ts
-bun test ./packages/producer/test/integration/records/stage-6-records.test.ts
+bun test ./packages/producer/test/interface/passes/components-search.test.ts
 ```
 
 Run the focused checks of the producer code record with:
@@ -1081,10 +666,10 @@ Run the focused checks of the producer code record with:
 ```sh
 bun run test:behavior --tags @producer
 bun test ./packages/producer/test/unit/producer-code.test.ts ./packages/producer/test/interface/producer-code.test.ts
-bun test ./packages/producer/test/interface/stage-1 ./packages/producer/test/interface/stage-2/producer-code.test.ts
+bun test ./packages/producer/test/interface/stage-1
 ```
 
-After Stage 6, `bun run producer baseline decide --run RUN_FOLDER DECISION_FILE`
+After `save finish`, `bun run producer baseline decide --run RUN_FOLDER DECISION_FILE`
 records human decisions about the published baseline: a person accepts or
 corrects proposed statements in a YAML decision file. The producer reads the
 file with the bounded YAML profile of a baseline, and `validateDecisions` in
@@ -1099,10 +684,11 @@ file, reads it back and links it to its final name (`saveDecisionRecord`). It
 changes no other file of the run. `readDecisionRecord` in `decision-record.ts`
 reads a saved record with the same rules. The
 [record format](docs/design/app-a/record-format.md#decision-record) gives the
-fields and the checks. The `@producer` scenarios record an accept and a
-correction from YAML files that start with a comment, for a run that the Stage 6
-command line completed, and refuse a decider that is the model of the run and a
-correction of a value that the baseline does not have. The unit suites check the
+fields and the checks. The command also reads a completed run of the retired six
+stages. The `@producer` scenarios use such a run, which the test writes. They
+record an accept and a correction from YAML files that start with a comment. They
+refuse a decider that is the model of the run and a correction of a value that
+the baseline does not have. The unit suites check the
 decision contract rules, the statements of a baseline, the YAML decision file and
 the saved record with its all-or-nothing save, the completed run reader and the decider check; the interface
 suite checks the contract; the integration suite runs the command. Run them with:
@@ -1128,7 +714,7 @@ version record `version.json`, all or nothing: it writes both files in a
 temporary folder and renames the folder. It changes no other file of the run.
 The [record format](docs/design/app-a/record-format.md#next-baseline-version)
 gives the rules and the files. The `@producer` scenarios record decisions for a
-run that the Stage 6 command line completed, make the next version, and validate
+completed run of the six stages that the test writes, make the next version, and validate
 it as the viewer does. The unit suites check the version rules and the
 all-or-nothing save of the folder, the producer record suite checks the statuses
 of a next version, and the integration suite runs the command. Run them with:
@@ -1291,7 +877,7 @@ reads component records from the selected baseline.
 The [baseline model](packages/baseline-model/component.yaml) is a Bun workspace.
 It owns the baseline format rules: `baselineSchema` and the generated `Baseline`
 types. The viewer imports it as `@choom/baseline-model`. The producer imports it
-too, for the baseline shape, and adds its stricter profile and its run checks
+too, for the baseline shape, and adds its stricter profile
 (see the [record format](docs/design/app-a/record-format.md#baseline)). Its exports are `.` (the validator), `./contracts`,
 `./baseline-format`, and `./readonly-data`. It uses only TypeScript that Node
 can remove, so a Node process imports it with no build step.
@@ -1304,78 +890,59 @@ The `./subject-items` export (`SubjectItems`) gives the item that a subject
 reference of a question or gap names, for the viewer placement and the producer
 record checks.
 The `./discovery-result` export checks a version 2 discovery result against a
-saved baseline file (`validateDiscoveryResult`), for the viewer and for Stage 6
-of the producer.
+saved baseline file (`validateDiscoveryResult`), for the viewer and for the save
+pass of the producer.
 
 The [producer](packages/producer/component.yaml) is the `@choom/producer` Bun
-workspace. It holds the manual Stage 1 to 6 helpers, the duplication helpers,
-and `cli.ts`, which `bun run producer` runs on Node 26. The cookbooks, the
-[record format](docs/design/app-a/record-format.md), and the duplication guide
-stay in `docs/design/app-a/`. The cookbooks hold only the commands that an operator
-types, the LLM prompts and the review steps. The code that Stage 1 and Stage 2
-ran from their cookbooks is in TypeScript modules: the Stage 1 settings collector
-(`stage-1-settings.ts`), the Stage 2 steps (`stage-2-handoff.ts`,
-`stage-2-knip-profile.ts`, `stage-2-knip-input.ts`, `stage-2-tool-image.ts`,
-`stage-2-knip-run.ts` and `stage-2-finish.ts`) and the input consolidation command
-(`stage-2-consolidate-inputs.ts`). The Knip profile takes the Knip plugin patterns
-from `stage-2-plugin-patterns.ts`. The Stage 3 helper (`stage-3-commands.ts`) uses
-`stage-3-inputs.ts` for the checked run and snapshot files, `stage-3-collect.ts`
-for the evidence of `collect`, `stage-3-text-search.ts` with `ripgrep.ts` for
-the text search, and `stage-3-exports.ts` for the exports action. The Stage 4
-inspection helper (`stage-4-inspect.ts`) uses `stage-4-source-sites.ts` for the
-source sites, `stage-4-review-prompt.ts` for the review prompt,
-`stage-4-plugin-entries.ts` for the candidates of the Knip plugin patterns and
-`stage-4-references.ts` for the references action. The Stage 5
-helper (`stage-5-commands.ts`) uses `stage-5-inputs.ts` for the checked run and
-snapshot files, `stage-5-query.ts` with `stage-5-syntax.ts` for the evidence
-of `collect`, and `stage-5-parts.ts` with `part-dependencies.ts` for the parts
-action.
-The Stage 6 helper (`stage-6-commands.ts`) uses `stage-6-inputs.ts` for the
-trusted YAML package and ts-morph, the registered artifacts and the indexed snapshot files,
-and `stage-6-files.ts` for its checked reads, the files and folders that it owns
-and the publication lock.
-`attempt-files.ts` holds the review prompt of a saved cookbook and
-the command log of Stages 3 and 5. The snapshot project (`snapshot-project.ts`)
-opens a ts-morph project on the in-memory file system of the Stage 1 settings
-collector, and `snapshot-exports.ts` lists the exports of one of its files. The
-source queries of Stages 3, 4 and 5 read their files with its syntax reader.
-`snapshot-references.ts` finds the references to a symbol of one of its files, and
-`compiler-settings.ts` chooses the compiler settings of a file for the Stage 3
-exports and Stage 4 references actions.
-`code-units.ts` divides one parsed file by named top-level symbols into code units
-for the checks of the code mapping and the Stage 5 parts action.
-`ts-morph-modules.ts` loads the ts-morph that divides a file and checks its module
-files against the pins of a stage start.
-Every stage action runs the code in the tool checkout. Stage 1 start saves the
-producer code record (`producer-code.ts`): the package version, the Git commit
-when there is one, and one digest of
-`packages/producer/src` and `packages/baseline-model/src`. Every later stage
-action checks that digest first and refuses a changed producer, so the code
-cannot change during a run. Stage 1 capture saves the Git identity of the target
-(`stage-1-git.ts`, with the capture exclusion rules from `stage-1-exclusions.ts`),
-and Stage 1 finish adds the gaps of the settings record and the Git identity
-record to the discovery gaps (`stage-1-gaps.ts`). `tool-gaps.ts` gives these gaps
-and the required gaps of the Stage 2 Knip outcomes, and checks that a review
-copies the required gaps exactly. The stage starts save their
-cookbooks, and Stages 4
-and 5 also the record format, as records; Stages 3 and 5 read their review prompt
-from the saved cookbook. `run-layout.d.mts` gives TypeScript callers the types of
-`run-layout.mjs`. The shared record validator of Stages 4 to 6
-(`stage-6-records.ts` with `record-baseline.ts`, `record-sources.ts`,
-`record-graph.ts`, `record-code-mapping.ts`, `record-subjects.ts`,
-`record-reviewed-source.ts` and `record-checks.ts`) checks the baseline shape with
-`@choom/baseline-model`, as the viewer does, and adds the producer profile, the
-reserved IDs and the checks against the saved run records. Every stage resolves
-an evidence reference with the one resolver in `record-checks.ts`.
-`result-gaps.ts` requires a gap that cites an analysis that did not run, and
-`draft-update.ts` publishes the working drafts of Stages 2 to 5 as one update,
-`run.yaml` last. Their publishers refuse an attempt file that no producer action
-saved with `saved-attempt-files.ts`. `llm-response.ts`
-holds the design rule "Do not save hidden reasoning": every stage that saves an
-LLM call record checks that the response holds only the visible answer and that
-the call record has `hiddenReasoning: not-saved`.
-The baseline command (`baseline-commands.ts`) records human decisions after
-Stage 6: `baseline-decide.ts` reads the completed run with `completed-run.ts`,
+workspace. It holds the helpers of Stage 1 and of the passes, the baseline
+command, the duplication helpers, and `cli.ts`, which `bun run producer` runs on
+Node 26. The [guide](docs/design/app-a/start-here.md), the cookbooks, the
+[pass records](docs/design/app-a/pass-records.md), the
+[record format](docs/design/app-a/record-format.md) and the duplication guide
+stay in `docs/design/app-a/`. The cookbooks hold only the commands that an
+operator types, the LLM prompts and the review steps.
+Stage 1 (`stage-1-commands.ts`) runs the settings collector
+(`stage-1-settings.ts`) and saves the Git identity of the target
+(`stage-1-git.ts`, with the capture exclusion rules from `stage-1-exclusions.ts`).
+Stage 1 finish adds the gaps of the settings record and the Git identity record
+to the discovery gaps (`stage-1-gaps.ts` with `tool-gaps.ts`), checks the
+questions and gaps (`questions-and-gaps.ts` and `record-subjects.ts`) and writes
+the run summary (`run-summary.ts`). Stage 1 start saves its cookbook as a record.
+`run-workflow.ts` gives the workflow of a run and refuses `CHOOM_WORKFLOW=stages`.
+`run-layout.d.mts` gives TypeScript callers the types of `run-layout.mjs`.
+Each pass has a command module, such as `components-commands.ts`, and modules
+with the same name prefix. The `pass-*.ts` modules hold what the passes share:
+the attempt, the hidden paths, the `read` and `search` actions, the packet files
+and their problems, and the publication. `frozen-model.ts` holds the freeze of
+the model, which `interfaces finish` saves and each later action checks. The
+passes reuse modules of the retired six stages. These are the file operations and
+the publication lock (`stage-6-files.ts`), the text search
+(`stage-3-text-search.ts` with `ripgrep.ts`) and the path rule of `code-units.ts`.
+They also reuse the compiler settings and the groups of a file
+(`compiler-settings.ts` and `stage-4-graph-profile.ts`), and the snapshot
+project (`snapshot-project.ts`,
+`snapshot-exports.ts`, `snapshot-references.ts`, `stage-4-references.ts` and
+`stage-4-source-sites.ts`).
+`trusted-modules.ts` loads packages such as ts-morph, picomatch and ripgrep from
+the tool checkout.
+Every action of Stage 1 and of the passes runs the code in the tool checkout.
+Stage 1 start saves the producer code record (`producer-code.ts`): the package
+version, the Git commit when there is one, and one digest of
+`packages/producer/src` and `packages/baseline-model/src`. Each later action
+checks that digest first and refuses a changed producer, so the code cannot
+change during a run. `llm-response.ts` holds the design rule "Do not save hidden
+reasoning": Stage 1 finish and the `finish` action of each LLM pass check that
+the response holds only the visible answer and that the call record has
+`hiddenReasoning: not-saved`.
+`stage-6-records.ts` holds the bounded YAML readers of a baseline and of a fixed
+discovery result, which Stage 1, the save pass and the baseline command use.
+`record-baseline.ts` checks a baseline document with `@choom/baseline-model`, as
+the viewer does, and adds the producer profile; the save pass and `baseline next`
+use it. Each action resolves an evidence reference with the one resolver in
+`record-checks.ts`. Ticket R1 of CR-006 removed the shared record validator of
+the six stages (`validateRecords`) and the modules that only it used.
+The baseline command (`baseline-commands.ts`) records human decisions after the
+run: `baseline-decide.ts` reads the completed run with `completed-run.ts`,
 reads the YAML decision file with `decision-record.ts`, which uses the bounded
 YAML profile of `stage-6-records.ts`, and checks the decider with `decider-check.ts`.
 `baseline-next.ts` makes the next baseline version from a saved decision record,
@@ -1434,21 +1001,22 @@ the package changes. The package has no install script, so it is not in
 
 `packages/producer/package.json` declares the packages that the producer helpers load
 from the tool checkout, at the versions already in `bun.lock`: `yaml`, `picomatch`,
-`typescript`, `ts-morph`, `knip`, `dependency-cruiser`, and `jscpd`. It also
+`typescript`, `ts-morph`, and `jscpd`. The retired six stages also loaded `knip` and
+`dependency-cruiser`, so ticket R1 of CR-006 removed them from the producer package.
+The root `package.json` keeps them for the checks. The producer package also
 declares `@choom/baseline-model` with `workspace:*`, as the app does. The helpers
 resolve them from the root `node_modules`, which the hoisted linker keeps in place.
 The workspace link resolves to `packages/baseline-model` in the same checkout,
 whose code the producer code digest covers.
-The producer also declares `@vscode/ripgrep` at `1.18.0` for the Stage 3 text
-search. That version takes the ripgrep program from one package for each
+The producer also declares `@vscode/ripgrep` at `1.18.0` for the text search of
+the passes. That version takes the ripgrep program from one package for each
 platform, which `bun.lock` lists with its operating system, processor and
 integrity hash, so `bun install` puts the program in place with no install script
 and no download from GitHub. The package is not in `trustedDependencies`: it has
 no script to trust, and that list would replace Bun's default list of trusted
 packages.
-Knip ignores `dependency-cruiser` and `picomatch` in that workspace: the Stage 4
-graph helper loads dependency-cruiser by file path, and Stage 4 loads picomatch by
-a name in a variable, so Knip cannot see either use.
+Knip ignores `picomatch` in that workspace. The passes load picomatch by a name in
+a variable (`trusted-modules.ts`), so Knip cannot see that use.
 
 The Codex CLI is a development tool. Authenticate it separately when needed; no
 credentials, AI backend, or Codex subprocess are embedded in the app. Rust

@@ -8,9 +8,9 @@ import { completedRun, type CompletedRunFixture, copyRunFolder, type DecisionEnt
   stageSixAttempt } from "../../support/completed-run.ts";
 import { folderState } from "../../support/producer-record.ts";
 
-// The baseline next command on copies of one run that the Stage 6 command line
-// completed. The command makes the version with @choom/baseline-model, so this is
-// an integration suite. Each test saves its decision record in the run folder as
+// The baseline next command on copies of one completed run of the six stages, which
+// the test support writes (support/completed-run.ts). The command makes the version
+// with @choom/baseline-model, so this is an integration suite. Each test saves its decision record in the run folder as
 // baseline decide saves a decision file. A fictional model made the readiness
 // review of the run.
 type Fields = Record<string, unknown>;
@@ -27,9 +27,9 @@ const correctGrouping: DecisionEntry = { action: "correct", itemId: "mcp", field
 const sha256 = (bytes: Buffer | string): string => createHash("sha256").update(bytes).digest("hex");
 let published: CompletedRunFixture;
 
-beforeAll(async () => {
-  published = await completedRun(model);
-}, 60_000);
+beforeAll(() => {
+  published = completedRun(model);
+});
 
 afterAll(() => rmSync(published.root, { recursive: true, force: true }));
 
@@ -195,7 +195,7 @@ describe("baseline next", () => {
       saveRecord(work, [acceptPurpose]);
       const manifest = parse(readFileSync(join(work, "run.yaml"), "utf8")) as Fields;
       writeFileSync(join(work, "run.yaml"), stringify({ ...manifest, status: "in-progress" }));
-      expectRefused(work, "The run has no published baseline. Record decisions after Stage 6 publishes the baseline of the run.\n");
+      expectRefused(work, "The run has no published baseline. Record decisions after save finish publishes the baseline of the run.\n");
     });
   });
 

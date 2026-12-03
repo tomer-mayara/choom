@@ -1,46 +1,20 @@
 import { isDeepStrictEqual } from 'node:util';
 import { baselineSchema } from '@choom/baseline-model';
-import { supportsSourceUsage, supportsSymbolSelectors, supportsSystemEntryPoints } from '@choom/baseline-model/baseline-format';
-import type { Baseline, BaselineDecisions, BaselineDocumentation, BaselineInterface, BaselineSourceUse }
-  from '@choom/baseline-model/contracts';
-import { baselineStatements, documentationStatements, type DocumentationStatement, itemStatementFields, type StatementState }
-  from '@choom/baseline-model/item-statements';
-import { SubjectItems } from '@choom/baseline-model/subject-items';
-import { assert, type Fields, object, oneOf } from './record-checks.ts';
-import type { MappedOwners } from './record-code-mapping.ts';
-import { type SourceRecords, validateSourceLocation } from './record-sources.ts';
+import { supportsSymbolSelectors } from '@choom/baseline-model/baseline-format';
+import type { Baseline, BaselineDecisions } from '@choom/baseline-model/contracts';
+import { baselineStatements } from '@choom/baseline-model/item-statements';
+import { assert, type Fields, oneOf } from './record-checks.ts';
 
-// The checks of a proposed baseline. The shared baseline rules in
+// The checks of a baseline document. The shared baseline rules in
 // @choom/baseline-model check its shape, as the viewer does. The producer adds
-// its profile, the viewer display limits, and the run checks against the saved
-// records: the discovery result, the evidence registry, the saved source ranges
-// and the selected code mapping.
+// its profile and the viewer display limits. In a run of the six stages, this
+// module also checked a proposed baseline against the saved records of the run.
+// The six stages are retired (CR-006, ticket R1), and these run checks went with them.
 const collectionKeys = ['components', 'interfaces', 'resources', 'rules'] as const;
 const itemKinds = new Map<unknown, string>([['components', 'component'], ['interfaces', 'interface'],
   ['resources', 'resource'], ['rules', 'rule']]);
 const producerVersions = [1, 2, 3, 4, 5, 6];
 
-export interface BaselineInputs {
-  baseline: Baseline;
-  discovery: Fields;
-  claim(id: unknown): void;
-  evidence(record: unknown): void;
-}
-export interface BaselineMembers { componentIds: Set<unknown>; members: Map<unknown, Fields> }
-export interface DocumentationInputs {
-  baseline: Baseline;
-  discovery: Fields;
-  evidence(record: unknown): void;
-  source: SourceRecords;
-  reviewedRanges: Fields[];
-}
-export interface RunBaselineInputs extends DocumentationInputs {
-  snapshotRef: string;
-  componentIds: Set<unknown>;
-  mapped: MappedOwners;
-}
-// One statement of an interface's documentation, its subject path, and the facts in it that can be null.
-interface DocumentationCheck { path: string; statement: StatementState; facts: [string, unknown][] }
 /**
  * The decision record that a next baseline version is made from. `link` is what
  * the version record gives: the ID of the record, its path in the run folder and
@@ -54,10 +28,7 @@ export interface VersionDecisions {
 
 // Reads value?.[key] from an unchecked value.
 const field = (value: unknown, key: string): unknown => (value as Fields | null | undefined)?.[key];
-const statementValue = (item: Fields, name: string): unknown => (item[name] as Fields | undefined)?.value;
 const items = (baseline: Baseline, key: typeof collectionKeys[number]): Fields[] => baseline[key] as unknown as Fields[];
-const issueSubjects = (discovery: Fields): Set<unknown> => new Set([...(discovery.questions as Fields[]),
-  ...(discovery.gaps as Fields[])].flatMap(issue => issue.subjectRefs as unknown[]));
 
 // The parent of a baseline version. A first version has no parent. A next version
 // has as its parent the baseline that its decision record decides about.
@@ -134,24 +105,9 @@ function sharedRuleMessage(baseline: unknown, issue: { path: PropertyKey[]; mess
   return path ? 'The baseline is invalid at ' + path + item + ': ' + issue.message : 'The baseline is invalid: ' + issue.message;
 }
 
-// The facts of a documentation statement that can be null, with their subjects.
-// Each interaction fact has its own subject; an example cannot be null.
-function nullableFacts(path: string, { part, statement }: DocumentationStatement): [string, unknown][] {
-  if (part === 'example') return [];
-  if (part === 'interaction' && object(statement.value))
-    return Object.entries(statement.value).map(([key, fact]) => [path + '.' + key, fact]);
-  return [[path, statement.value]];
-}
-
-// Each statement of an interface's documentation, in the order of the documentation.
-function documentationChecks(itemId: string, documentation: BaselineDocumentation): DocumentationCheck[] {
-  return documentationStatements(documentation).map(item => {
-    const path = itemId + '.' + item.field;
-    return { path, statement: item.statement, facts: nullableFacts(path, item) };
-  });
-}
-
-// Fresh intent stays proposed. The v6 publication gate verifies every inherited statement against its frozen reference.
+// Fresh intent stays proposed. A v6 baseline with a frozen reference can keep the
+// statements that it inherited. In a run of the six stages, the publication of
+// Stages 4 to 6 checked each of them against the reference.
 function checkProposedIntent(baseline: Baseline): void {
   for (const { itemId, field, statement } of baselineStatements(baseline))
     assert(statement.status === 'proposed' || (baseline.formatVersion === 6 && baseline.boundaryReview.identity.referenceDigest), 'Only proposed intent is supported: ' + itemId + '.' + field);
@@ -203,8 +159,9 @@ function checkDisplayLimits(baseline: Baseline): void {
 
 // The baseline document: the producer profile first, then the shared baseline
 // rules, then the producer rules that need a valid shape. Without `made`, the
-// document is a first version, which Stages 4 to 6 publish. With `made`, it is
-// the next version that the decision record of `made` makes.
+// document is a first version, as the save pass publishes it and as Stages 4 to 6
+// published it. With `made`, it is the next version that the decision record of
+// `made` makes.
 export function checkBaselineDocument(value: unknown, made?: VersionDecisions): Baseline {
   checkProducerProfile(value, made);
   const result = baselineSchema.safeParse(value);
@@ -214,111 +171,4 @@ export function checkBaselineDocument(value: unknown, made?: VersionDecisions): 
   else checkDecidedStatements(result.data, made);
   checkDisplayLimits(result.data);
   return result.data;
-}
-
-// The run checks of the baseline items: model IDs, resolved evidence, and a
-// question or gap for each unknown value. A question or gap names an item by the
-// rule of the viewer (SubjectItems).
-export function validateBaseline({ baseline, discovery, claim, evidence }: BaselineInputs): BaselineMembers {
-  const subjects = new SubjectItems(baseline);
-  const named = new Set([...(discovery.questions as Fields[]), ...(discovery.gaps as Fields[])]
-    .flatMap(issue => (issue.subjectRefs as string[]).map(ref => subjects.namedItem(ref))));
-  const unknown = (id: unknown): boolean => named.has(id as string);
-  const members = new Map<unknown, Fields>();
-  for (const key of collectionKeys) {
-    for (const item of items(baseline, key)) {
-      claim(item.id);
-      for (const name of itemStatementFields[key]) {
-        const statement = item[name] as StatementState | undefined;
-        if (statement === undefined) continue;
-        evidence(statement);
-        if (statement.value === null)
-          assert(name === 'parent' || unknown(item.id), 'Unexplained unknown intent: ' + item.id + '.' + name);
-      }
-      const promises = statementValue(item, 'promises');
-      if (object(promises)) assert(Object.values(promises).every(value => value !== null || unknown(item.id)),
-        'Invalid interface promises: ' + item.id);
-      if (key === 'components') members.set(item.id, item.membership as Fields);
-    }
-  }
-  return { componentIds: new Set(baseline.components.map(item => item.id)), members };
-}
-
-function checkInterfaceDocumentation(item: BaselineInterface, documentation: BaselineDocumentation,
-  inputs: DocumentationInputs, checks: { unknowns: Set<unknown>; reviewed: Set<unknown> }): void {
-  for (const { path, statement, facts } of documentationChecks(item.id, documentation)) {
-    inputs.evidence(statement);
-    assert(facts.every(([subject, value]) => value !== null || checks.unknowns.has(subject)),
-      'Invalid or unexplained documentation fact: ' + path);
-  }
-  const located = new Set<unknown>();
-  for (const note of documentation.sourceNotes) {
-    if (!note.location) continue;
-    validateSourceLocation(note, inputs.source);
-    located.add(note.evidenceRef);
-  }
-  for (const entry of documentation.entries)
-    for (const example of entry.examples)
-      if (example.basis === 'source-reviewed')
-        assert(example.content.evidenceRefs.some(ref => checks.reviewed.has(ref) && located.has(ref)),
-          'Source-reviewed example needs its own reviewed range and location note: ' +
-          item.id + '.documentation.entries.' + entry.id + '.examples.' + example.id);
-}
-
-// Documentation facts cite resolved evidence, and a source-reviewed example cites
-// a located range that the selected review history read.
-export function validateDocumentation(inputs: DocumentationInputs): void {
-  const checks = { unknowns: issueSubjects(inputs.discovery), reviewed: new Set(inputs.reviewedRanges.map(record => record.id)) };
-  for (const item of inputs.baseline.interfaces as BaselineInterface[])
-    if (item.documentation) checkInterfaceDocumentation(item, item.documentation, inputs, checks);
-}
-
-interface UsageChecks extends RunBaselineInputs { unknowns: Set<unknown>; reviewed: Set<unknown> }
-
-function checkSourceUse(use: BaselineSourceUse, path: string, checks: UsageChecks): void {
-  for (const ref of use.evidenceRefs) {
-    assert(checks.source.records.has(ref), 'Source use requires a direct source record: ' + path + ': ' + ref);
-    assert(checks.reviewed.has(ref), 'Source use is outside the selected source review history: ' + path + ': ' + ref);
-  }
-  checks.evidence(use);
-  assert(checks.mapped.owns((checks.source.records.get(use.callerRef) as Fields).path, use.consumerId),
-    'Source consumer differs from the direct mapped caller owner: ' + path);
-  for (const name of ['consumerId', 'context'] as const) {
-    if (name === 'consumerId' ? use.consumerId === null : use.context === 'unknown')
-      assert(checks.unknowns.has(path + '.' + name), 'Missing exact discovery subject for unresolved source use: ' + path + '.' + name);
-  }
-}
-
-// Source use belongs to the run snapshot and the selected mapping. Each use cites
-// reviewed source records, and its consumer is the mapped owner of the caller.
-export function validateSourceUsage(inputs: RunBaselineInputs): void {
-  const { baseline, discovery, snapshotRef } = inputs;
-  if (!supportsSourceUsage(baseline) || !baseline.sourceUsage) return;
-  const usage = baseline.sourceUsage;
-  assert(usage.snapshotRef === snapshotRef, 'sourceUsage.snapshotRef differs from the run snapshot.');
-  assert(usage.mappingRef === discovery.codeMappingRef, 'sourceUsage.mappingRef differs from the selected candidate mapping.');
-  const checks: UsageChecks = { ...inputs, unknowns: issueSubjects(discovery),
-    reviewed: new Set(inputs.reviewedRanges.map(record => record.id)) };
-  for (const assessment of usage.assessments) {
-    inputs.evidence(assessment);
-    for (const use of assessment.uses) checkSourceUse(use, assessment.interfaceId + '.sourceUsage.uses.' + use.id, checks);
-    for (const note of assessment.sourceNotes) if (note.location) validateSourceLocation(note, inputs.source);
-  }
-}
-
-// System entries belong to the run snapshot and the selected mapping, and each
-// entry names the mapped owner of its file.
-export function validateSystemEntryPoints(inputs: RunBaselineInputs): void {
-  const { baseline, discovery, snapshotRef } = inputs;
-  if (!supportsSystemEntryPoints(baseline) || !baseline.systemEntryPoints) return;
-  const assessment = baseline.systemEntryPoints;
-  assert(assessment.snapshotRef === snapshotRef, 'systemEntryPoints.snapshotRef differs from the run snapshot.');
-  assert(assessment.mappingRef === discovery.codeMappingRef,
-    'systemEntryPoints.mappingRef differs from the selected candidate mapping.');
-  inputs.evidence(assessment);
-  for (const entry of assessment.entries) {
-    assert(inputs.mapped.owns(entry.path, entry.componentId), 'System entry differs from the direct mapped owner: ' + entry.id);
-    inputs.evidence(entry);
-    if (entry.source) validateSourceLocation(entry.source, inputs.source);
-  }
 }

@@ -3,10 +3,11 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 import { assert, type Fields, hash, object, text } from './record-checks.ts';
 
-// A run that Stage 6 completed. Its manifest run.yaml selects the published
-// baseline, and its artifact registry gives the path and SHA-256 of each saved
-// file. The baseline decide command reads the run through this module and
-// changes no file of it.
+// A completed run: a pass run after save finish, or a run of the six stages that
+// Stage 6 completed before the six stages were retired (CR-006, ticket R1). Its
+// manifest run.yaml selects the published baseline, and its artifact registry gives
+// the path and SHA-256 of each saved file. The baseline decide command reads the run
+// through this module and changes no file of it.
 
 export interface RegisteredFile {
   readonly ref: string;
@@ -34,7 +35,8 @@ function readManifest(folder: string): Fields {
   const path = join(folder, 'run.yaml');
   const entry = lstatSync(path, { throwIfNoEntry: false });
   const size = entry?.isFile() ? entry.size : undefined;
-  assert(size !== undefined, `The folder ${folder} has no run.yaml. Give the folder of a run that Stage 6 completed.`);
+  assert(size !== undefined, `The folder ${folder} has no run.yaml. ` +
+    'Give the folder of a completed run: a pass run after save finish, or a run that Stage 6 completed.');
   assert(size <= manifestLimit, `run.yaml is larger than the read limit of ${manifestLimit} bytes.`);
   let manifest: unknown;
   try {
@@ -62,7 +64,7 @@ export function readCompletedRun(runFolder: string): CompletedRun {
   const manifest = readManifest(folder);
   const progress = object(manifest.progress) ? manifest.progress : {};
   assert(manifest.formatVersion === 1 && manifest.status === 'completed' && progress.baselineRecovery === 'complete' &&
-    text(manifest.baselineRef), 'The run has no published baseline. Record decisions after Stage 6 publishes the baseline of the run.');
+    text(manifest.baselineRef), 'The run has no published baseline. Record decisions after save finish publishes the baseline of the run.');
   const files = registeredFiles(manifest);
   const baselinePath = `baselines/${manifest.baselineRef}/baseline.yaml`;
   const baseline = files.find(file => file.ref === manifest.baselineRef && file.path === baselinePath);

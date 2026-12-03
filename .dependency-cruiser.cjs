@@ -12,6 +12,11 @@ const producerDuplicationAppImports = [
   "^src/lib/interface-duplication-yaml\\.ts$",
   "^src/domain/interface-duplication\\.ts$",
 ];
+// The modules that make the model of a pass run (CR-006): the component pass, the
+// interface pass, the modules that the pass commands share, and the check of the
+// frozen model. The graph modules are those of the call graph and of the comparison.
+const producerModelPasses = "^packages/producer/src/((components|interfaces|pass)-[^/]+|frozen-model\\.ts)$";
+const producerGraphModules = "^packages/producer/src/(call-graph|comparison)[.-][^/]+$";
 const codec = "^src/lib/((baseline|interface-duplication|discovery-result)-yaml\\.ts$|architecture-yaml/)";
 const codecContracts = "^src/lib/generated/contracts\\.ts$";
 const platform = "^src/platform/";
@@ -70,7 +75,15 @@ module.exports = {
       name: "producer-subject-check-uses-no-stage-module",
       severity: "error",
       from: { path: "^packages/producer/src/record-subjects\\.ts$" },
-      to: { path: "^packages/producer/src/(stage-[0-9]|candidate-gaps\\.ts$)" },
+      to: { path: "^packages/producer/src/stage-[0-9]" },
+    },
+    {
+      // The workers make the model before the call graph exists (CR-006, ticket C4).
+      // A module of the model passes reaches no graph module, also through other modules.
+      name: "producer-model-passes-use-no-graph-module",
+      severity: "error",
+      from: { path: producerModelPasses },
+      to: { path: producerGraphModules, reachable: true },
     },
     {
       name: "libraries-do-not-depend-on-ui-or-platform",

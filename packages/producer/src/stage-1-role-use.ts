@@ -4,7 +4,7 @@ import type { BoundaryRole } from '@choom/baseline-model/contracts';
 const useRoles: readonly BoundaryRole[] =
   ['production', 'test', 'development', 'build', 'ci', 'benchmark', 'example', 'environment', 'unknown'];
 
-export const isUseRole = (role: unknown): role is BoundaryRole => oneOf(useRoles, role);
+const isUseRole = (role: unknown): role is BoundaryRole => oneOf(useRoles, role);
 
 // File purpose describes the selector. A use describes a site at which it was reached.
 // Return all cited evidence so Stage 1 can resolve it against the supplied packet.

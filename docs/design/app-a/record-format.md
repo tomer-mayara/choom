@@ -1,85 +1,39 @@
-# Stage 4 and 5 review records
+# Record format
 
-Read this with the [stage 4 cookbook](step-4-cookbook.md) or
-[stage 5 cookbook](step-5-cookbook.md). It defines the data that the LLM supplies
-to the shared publisher. The publisher is a trusted tool. Review folders contain
-data only; do not generate or execute a run-specific save script. Later
-sections define the [settings record](#settings-record) that Stage 1 saves and
-Stage 4 reads, the [Git identity record](#git-identity-record) that the Stage 1
-capture saves, the [run manifest](#run-manifest) that the publisher of each
-stage writes, the [producer code record](#producer-code-record) that every
-stage checks, the [decision record](#decision-record) of human decisions
-after Stage 6, and the [next baseline version](#next-baseline-version) that a
-decision record makes.
+This page describes these records:
 
-## Review folder
+- the records that Stage 1 saves;
+- the run manifest and the producer code record;
+- the baseline format with each version, and the discovery result;
+- the decision record and the next baseline version.
 
-The LLM prepares these **nine files**, in a new folder outside `CHOOM_WORK`.
-The operator saves them if the LLM cannot write there. Do not ask the operator
-to classify source files or fill analysis records. Return complete records,
-not patches, ellipses, or example IDs. Keep the full prompt and the complete
-visible response. Do not save hidden reasoning.
+[pass-records.md](pass-records.md) describes the records of the passes.
 
-| File | Contents |
-| --- | --- |
-| `baseline.proposed.yaml` | Complete proposed baseline. |
-| `discovery.proposed.yaml` | Complete working discovery; no `baselineRef` yet. |
-| `entry-analysis.yaml` | Complete updated entry analysis. |
-| `code-mapping.json` | Every inventory file, or in Stage 5 the parts of a file that symbol selectors divide, with one owner or an explicit unknown owner. |
-| `resource-access.json` | Source-supported resource observations, and the name of the resource access candidates of Stage 4 `collect`. |
-| `llm/analysis-prompt.md` | Full instructions supplied to the LLM. |
-| `llm/analysis-response.md` | Complete visible response, including the exact text of all five candidate records above. No thinking or reasoning blocks and no raw provider output. |
-| `llm/analysis-call.yaml` | `provider`, `model`, `date`, `settings`, `hiddenReasoning: not-saved`. Use `unknown` for values not exposed; settings can be a mapping or `unknown`. |
-| `llm/review-scope.json` | `formatVersion: 1`, `runRef`, `snapshotRef`, `attemptId`, `suppliedArtifactRefs`, `limits`. The last two are nonempty string arrays. |
-
-The folder must contain exactly these files. The visible response can use fenced
-blocks for the five records. Their contents must match the individual files.
-The publisher refuses a response with hidden reasoning outside the fenced blocks:
-
-- A line that starts with a `<thinking`, `<reasoning` or `<redacted_thinking`
-  tag, or with a `<think>` tag.
-- A complete block of one of these tags after other text, such as
-  `The review follows. <thinking>...</thinking>`. A tag in inline code does not count.
-- A raw provider JSON response, a JSON line, or a `data:` line of an event
-  stream that holds a `thinking`, `redacted_thinking` or `reasoning` block, or
-  a part with `thought: true`.
-
-It also refuses a call record without `hiddenReasoning: not-saved`.
-Do not write into the attempt or change the working drafts before publication.
+Ticket R1 of
+[CR-006](../../change-requests/CR-006-component-passes-and-leak-findings.md)
+retired the six stages. Their other records, such as the entry analysis, the
+code mapping and the review packets, are not described here. The
+[run manifest](#run-manifest) says which readers still read a completed run of
+the six stages.
 
 ## IDs and evidence
 
-Read IDs from the saved manifest and handoff; do not copy an earlier run's IDs.
-For attempt `s4-001`, the publisher registers `entry-analysis.yaml` as
-`s4-001-entry-analysis`. Each other attempt file uses
-`s4-001-file@` followed by `encodeURIComponent(relativeFilename)`.
-For example, `code-mapping.json` becomes `s4-001-file@code-mapping.json`.
-Stage 5 uses the same rule with its own attempt ID.
+Read IDs from the saved records of the run. Do not copy the IDs of an earlier
+run. A baseline item ID uses lowercase letters, digits and hyphens.
 
-Keep IDs for continuing components, candidates, mapped units and observations.
-Prefix new analysis IDs with the current attempt ID. Model IDs must not collide
-with artifact IDs, source-range IDs, reserved IDs, or other current model IDs. A
-baseline item ID uses lowercase letters, digits and hyphens.
+The baseline ID is reserved. The save pass saves the fixed baseline under that
+ID, and the later passes keep each question and gap unchanged. Thus Stage 1
+`finish` refuses the baseline ID as the ID of a question or gap, such as with
+`The ID baseline-001 is reserved for the baseline. Use a different ID.`
 
-The baseline ID is reserved. Stage 6 saves the fixed baseline under that ID, so
-no model record can use it: no component, interface, resource, rule, question,
-gap or other record. Stages 4, 5 and 6 refuse it with the same check, so a Stage 4
-or Stage 5 draft that uses it fails before the stage closes. Stage 1 `finish`
-refuses it as the ID of a question or gap, because later stages keep each
-question and gap unchanged. Each publication
-also reserves the IDs of the records that it saves, such as the Stage 4 or 5
-`publication.json` receipt, and the Stage 6 discovery result and attempt files.
-The refusal names the reserved ID.
-
-An `evidenceRefs` field is a nonempty array of registered artifact IDs, proposed
-current-attempt artifact IDs, saved source-range IDs, or exact JSON Pointers into
-those records. Use `/` and `~` escaping from JSON Pointer. References must resolve
-against the saved records. A filename alone is not an evidence reference.
-Every stage resolves a reference in the same way, so a reference that one stage
-accepts stays valid in later stages. A JSON Pointer points into a source record,
-or into a JSON (`.json`) or YAML (`.yaml`, `.yml`) file. A list index is `0` or a
-number without a leading zero, so `length` is not an index. Cite another file,
-such as a `.txt` output, only whole: its ID with no pointer or with an empty one (`#`).
+An `evidenceRefs` field is a nonempty array of registered artifact IDs, saved
+source-range IDs, or exact JSON Pointers into those records. Use `/` and `~`
+escaping from JSON Pointer. References must resolve against the saved records. A
+filename alone is not an evidence reference. A JSON Pointer points into a source
+record, or into a JSON (`.json`) or YAML (`.yaml`, `.yml`) file. A list index is
+`0` or a number without a leading zero, so `length` is not an index. Cite another
+file, such as a `.txt` output, only whole: its ID with no pointer or with an empty
+one (`#`).
 `subjectRefs` identifies the files, components, statements or earlier issues
 being discussed; it is not a substitute for `evidenceRefs`. Each subject names
 one of these:
@@ -90,101 +44,50 @@ one of these:
   its ID, not as `**`, `.` or `/`;
 - the snapshot ID;
 - the ID of a question or gap of the discovery;
-- the ID of an entry candidate of an entry analysis that the run registers, or
-  of the record that the stage checks, such as a Stage 2 plan (see below);
 - a baseline item (component, interface, resource or rule), as the viewer places
   a record: the item ID, or the ID followed by a dot and more, such as
   `billing.purpose`.
 
 Name a symbol, a missing input or another detail in the `text` or `reason`, not
-as a subject. The shared record checks of Stages 4 to 6 (`SubjectChecker`) refuse
-any other subject. The message names the subject and the question or gap, such
+as a subject. Stage 1 `finish` refuses any other subject (`SubjectChecker` in
+`record-subjects.ts`). The message names the subject and the question or gap, such
 as `The subject old-billing of the question q-1 names nothing.` Then it gives
 the forms above. A folder written without `/**` is refused with the selector to
 write, such as `The subject src/billing of the gap g-1 names a folder without
-/**. Write the folder as src/billing/**.` Later stages keep
-each question and gap unchanged, so a draft cannot rename or remove what an
-earlier record names: keep the ID of a component that a question or gap names.
+/**. Write the folder as src/billing/**.` The baseline is empty at Stage 1, so a
+subject of Stage 1 names no baseline item.
 
-Stages 1 to 3 check the subjects of the records that they add, with the same rule
-and the same messages. So a subject that names nothing is refused before later
-stages keep the record unchanged. These checks do not read an earlier record
-again. The baseline is empty until Stage 4, so before Stage 4 a subject can name
-no baseline item.
-
-At Stage 1 `finish`, the record that the stage checks is the review with the
-gaps that `finish` adds from the tool records. At Stage 2 `plan`, and at `start`
-with a plan, it is the plan. At Stage 2 `finish`, at the Stage 3 finalizer and in
-the shared record checks, it is the entry analysis. At Stages 1 to 3, a subject
-can name a question or gap of this record. Each of these records keeps every
-earlier question and gap.
-
-All stages have one rule for the entry candidates. A subject can name a
-candidate of each entry analysis that the run registers, and of the record that
-the stage checks. A registered entry analysis has the artifact ID
-`<attempt>-entry-analysis` and the kind `entry-analysis`. A plan is not an entry
-analysis. Thus a candidate of a plan that the entry analysis of the same attempt
-drops does not count at Stage 2 `finish` or later. At Stage 1 no candidate
-exists yet. The run keeps each earlier attempt registered, and a new candidate ID
-starts with the ID of its attempt. Thus a note can name a candidate that Stage 3
-retires. After a fresh Stage 2 attempt, a kept question or gap also still names
-a saved candidate.
-
-The Stage 3 finalizer also checks the subjects of each inspection priority with
-the same rule. An example message is `The subject nothing-here of the inspection
-priority s3-001-priority-001 names nothing.` A priority with a clue must also
-name its source file or the candidate of that file, as the clue check requires.
-
-The rule is the same for every question and gap, in every stage. It applies also
-to a gap that a stage gives from a tool record. Such gaps are the gaps that
-Stage 1 `finish` adds from the settings record and the Git identity record. They
-are also the required gaps of the Knip outcomes, of the
-[Stage 3 tool records](#stage-3-required-gaps) and of the
-[Stage 4 candidate records](#required-gaps-of-the-candidate-records). Such a gap
-names only files of the snapshot or the snapshot ID. Its reason and its tool
-record name a missing input. For example, the gap of a declaration file that a
-reference path directive names has the file with the directive as its subject.
-Its reason names the declaration file.
-
-A Stage 4 references record (`references-NNN.json`, see the
-[stage 4 cookbook](step-4-cookbook.md#find-the-references-to-a-symbol)) is query
-evidence. Cite the record, or one entry with a JSON Pointer, such as
-`s4-001-file@references-001.json#/references/0`. An entry supports scope and shows
-where to read; it is not a reviewed source range and does not prove a call. A
-`completeness` of `complete-within-scope` means that the query found no
-unresolved entry, not that the references are complete.
-
-A Stage 5 parts record (`parts-NNN.json`, see
-[Dependencies of file parts](#dependencies-of-file-parts)) is query evidence too.
-Cite the record, or one part or dependency with a JSON Pointer, such as
-`s5-001-file@parts-001.json#/parts/0`, in the evidence of the units of a divided
-file. It shows the ranges of the units and where the dependencies are; it is not
-a reviewed source range.
-
-The behavior entry candidates of Stage 4 `collect`
-(`behavior-entry-candidates.json`, see
-[Behavior entry candidates](#behavior-entry-candidates)) are tool evidence too.
-Cite the record, or one candidate with a JSON Pointer, such as
-`s4-001-file@behavior-entry-candidates.json#/candidates/0`. A candidate shows
-where to read. It is not a reviewed source range and does not prove an entry.
-
-The resource access candidates of Stage 4 `collect`
-(`resource-access-candidates.json`, see
-[Resource access candidates](#resource-access-candidates)) are tool evidence in
-the same way. Cite the record, or one candidate, such as
-`s4-001-file@resource-access-candidates.json#/candidates/0`. A candidate shows
-where to read. It does not prove access, the identity of a resource or its owner.
+At Stage 1 `finish`, the checked record is the review with the gaps that `finish`
+adds from the [settings record](#settings-record) and the
+[Git identity record](#git-identity-record). A subject can name a question or gap
+of this record. Such an added gap has the snapshot ID as its subject. Its reason
+and its tool record name the missing input. The save pass copies the questions
+and gaps of Stage 1 unchanged into the
+[fixed discovery result](pass-records.md#the-fixed-discovery-result).
 
 Use saved numbered excerpts for source claims. An excerpt being available does
 not mean it was read by the LLM. A source review record must use the exact saved
 excerpt ID, snapshot ID, hash and range. Request another excerpt for a different
-range. Preserve earlier questions and gaps unchanged; append linked resolution
-notes instead of deleting or rewriting history.
-This preservation rule applies to those historical records, not to current
-explanations. Rewrite the selected mapping/resource `limits`, reachability
-reason and discovery overview when they become stale. Recompute current counts
-from the selected records. Do not keep an obsolete count or a completed stage
-described as future work beside a newly appended correction.
+range.
+
+## Visible LLM response
+
+Stage 1 `finish` and the `finish` action of each LLM pass check the saved LLM
+response and its call record (`llm-response.ts`). The response holds only the
+visible answer: no thinking or reasoning blocks and no raw provider output. The
+check refuses these forms of hidden reasoning outside the fenced code blocks:
+
+- A line that starts with a `<thinking`, `<reasoning` or `<redacted_thinking`
+  tag, or with a `<think>` tag.
+- A complete block of one of these tags after other text, such as
+  `The review follows. <thinking>...</thinking>`. A tag in inline code does not count.
+- A raw provider JSON response, a JSON line, or a `data:` line of an event
+  stream that holds a `thinking`, `redacted_thinking` or `reasoning` block, or
+  a part with `thought: true`.
+
+A call record without `hiddenReasoning: not-saved` is refused too. The
+[Stage 1 cookbook](step-1-cookbook.md#4-request-the-llm-review) and the
+[component model](pass-records.md#component-model) give the files of a review.
 
 ## Baseline
 
@@ -193,15 +96,21 @@ All versions have `formatVersion`, `id`, `parentId`, `components`,
 `parentId: null`; a [next version](#next-baseline-version) names its parent.
 Versions 3 through 6 permit `sourceUsage`. Versions 4 through 6 also permit `systemEntryPoints`, and
 versions 5 and 6 permit [symbol selectors](#version-5-symbol-selectors). The
-top-level fields are strict in every version. Stage 4 and Stage 5 of a new project-keyed run write version 6. Stage 4 maps whole files.
-For older runs Stage 4 supports versions 1 through 4 and Stage 5 also supports version 5. Keep the initial baseline
-ID. All four collections are arrays; at least one component must have supported
-evidence for this publication profile. Other collections can be empty.
+top-level fields are strict in every version. All four collections are arrays.
 
-The Stage 4/5 publisher and Stage 6 check a proposed baseline in this order:
+Stage 1 creates an empty version 1 seed. The save pass writes the fixed baseline
+in version 6, with the ID of the seed
+([the fixed baseline](pass-records.md#the-fixed-baseline)). The retired six
+stages wrote proposals of versions 1 to 6. A completed run keeps its saved
+version, and the shared model and the viewer read each version. The sections on
+versions 2 to 5 describe these formats. Their rules for a review name the stages
+that wrote them.
+
+The save pass checks the fixed baseline, and the baseline commands check a next
+version, in this order (`checkBaselineDocument` in `record-baseline.ts`):
 
 1. The **producer profile**, which is stricter than the shared rules. The
-   producer writes `formatVersion` 1 through 6. Stages 4 to 6 write only the first
+   producer writes `formatVersion` 1 through 6. The save pass writes only the first
    version (`parentId: null`); `baseline next` writes the
    [next version](#next-baseline-version). The baseline has at least one
    component. Each component,
@@ -218,32 +127,19 @@ The Stage 4/5 publisher and Stage 6 check a proposed baseline in this order:
    components.0.parent.value (component cli): Component parents must not form a
    cycle.`
 3. No two components name the same symbol of a file: a symbol has one direct
-   owner. Every statement is `proposed`, and the baseline is within the
-   [viewer limits](#reader-limits).
-4. The run checks: model IDs, resolved evidence, a question or gap for each
-   unknown value, the run snapshot and selected mapping, mapped owners, and saved
-   source ranges. The run checks divide each file that a symbol selector names, on
-   the saved snapshot, and compare the parts with the [code mapping](#code-mapping).
-   They divide only with the ts-morph whose module files the stage start pinned:
-   the Stage 4/5 publisher checks the files against the `versions.modules` of the
-   Stage 5 start handoff, and Stage 6 against the `parserVersions` of its own
-   start. A changed file is refused, such as with `Trusted parser module changed
-   since Stage 5 start: @ts-morph/common/dist/typescript.js`.
+   owner. Every statement of a first version is `proposed`, and the baseline is
+   within the [viewer limits](#reader-limits).
 
-Stage 1 still creates the empty version 1 seed. Versions 1 and 2 remain strict:
-version 1 has no interface `documentation`, and neither permits `sourceUsage`.
-For a legacy proposal, use `formatVersion: 4` when recording a system-entry assessment. When it is
-absent, use version 3 for source use, version 2 for interface documentation,
-or version 1 for the original fields. Version 4 retains version 2 interface
-documentation and version 3 source use, with their checks and limits. In Stage 5,
-use version 5 when symbol selectors divide a file; it retains the version 4 fields. Stage 6
-validates the selected version and saves its exact bytes. Completed runs keep
-their saved version.
+Versions 1 and 2 remain strict: version 1 has no interface `documentation`, and
+neither permits `sourceUsage`. Version 4 retains version 2 interface
+documentation and version 3 source use, with their checks and limits. Version 5
+retains the version 4 fields. Version 6 adds the
+[boundary review](#version-6-boundary-review).
 
 An intent statement has exactly `value`, `status: proposed`, and `evidenceRefs`.
 Unknown intent uses `value: null` and a question or gap whose `subjectRefs`
 includes the item ID or a field such as `interface-id.allowedConsumers`.
-Publication does not accept intent. After Stage 6, a person can accept or
+The save pass does not accept intent. After the save pass, a person can accept or
 correct statements in a [decision record](#decision-record), and `baseline next`
 makes the [next baseline version](#next-baseline-version) from it.
 
@@ -346,8 +242,8 @@ For `basis: source-reviewed`, the example's own `content.evidenceRefs` must
 include a direct `reviewedFiles` record ID from the selected entry-analysis
 predecessor chain. The same interface must have a located source note for that
 ID. A collected excerpt, a graph reference, a source note alone, or an unrelated
-statement's citation does not establish review. The helper checks this link and
-the saved snapshot identity. The reviewer checks whether the cited lines support
+statement's citation does not establish review. The helpers of the six stages
+checked this link and the saved snapshot identity. The reviewer checks whether the cited lines support
 the example and any result. An `illustrative` example still needs support from a
 registered contract. If neither reviewed source nor a contract supports it, omit
 the example and keep the real gap.
@@ -466,8 +362,8 @@ Every use reference requires a matching source note with the source record's
 exact snapshot, path, hash, and saved range. All supplied note locations must use
 the common `snapshotRef`. A note must cite a reference from this assessment or
 one of its uses; allow one note per reference. Scope-only notes may omit location.
-The publisher checks identity and review history. The manager checks that the
-cited code supports the claim and records that review in `llm/analysis-response.md`.
+The publisher of Stages 4 and 5 checked identity and review history. The manager
+checks that the cited code supports the claim and records that review.
 The viewer does not fetch source, check digests, execute examples, or verify calls.
 
 Read concrete calls and bindings. Follow aliases, injected callbacks, JSX, and
@@ -496,10 +392,10 @@ Neither absence nor a scoped empty list requires an invented gap. Record a
 manual command with no established source caller in scope limitations, supported
 by evidence. Do not invent a root component or external actor as its consumer.
 
-Stage 5 updates the common `mappingRef` to its candidate mapping even when all
-owners stay the same. Recheck every carried consumer assignment and interface
-or entry binding. Reuse unchanged reviewed caller evidence. Stage 6 retains the
-published Stage 5 mapping and bytes; saving does not revise source use.
+In the six stages, Stage 5 updated the common `mappingRef` to its candidate
+mapping even when all owners stayed the same. It rechecked every carried consumer
+assignment and interface or entry binding. Stage 6 kept the published Stage 5
+mapping and bytes; saving did not revise source use.
 
 The following fragment illustrates one resolved callback use. Its IDs and digest
 are fictional. Replace them with this run's saved identities and include the
@@ -543,8 +439,9 @@ sourceUsage:
 
 ### Reader limits
 
-The publisher and Stage 6 use the viewer's bounded YAML profile before parsing
-the baseline. Stage 6 also reads the file of the fixed discovery result with it.
+The save pass and the baseline commands use the viewer's bounded YAML profile
+before they parse a baseline, and so does Stage 1 `start` for a reference
+baseline. The save pass also reads the file of the fixed discovery result with it.
 It permits one UTF-8 YAML document with JSON-compatible values.
 Aliases, anchors, explicit tags, directives, duplicate keys, non-string keys,
 and invalid flow separators are rejected. Limits are 16 MiB per baseline,
@@ -552,9 +449,8 @@ and invalid flow separators are rejected. Limits are 16 MiB per baseline,
 
 The complete architecture permits at most 500 records, 2,000 explicit owner and
 allowed-consumer links, and 16 component levels. These are viewer limits, separate from
-the command readers' larger per-file ceilings. Stage 4 and 5 can read at most
-128 MiB per artifact; Stage 6 review files are limited to 16 MiB each. Those
-ceilings do not establish viewer compatibility.
+the larger read limits of the commands for one file. A read limit of a command
+does not show that the viewer can open the file.
 
 Documentation permits at most 32 entries per interface and 8 examples per entry.
 Names, descriptions, signatures, summary text, interaction facts, source-note
@@ -579,13 +475,11 @@ including metadata and repeated strings. Enforce these budgets independently
 from documentation and legacy owner/allowed-consumer links. Do not add source
 uses to the permission-link total or ignore data hidden by a view filter.
 
-Before publishing, review the documentation's meaning with its exact saved
-source ranges. Keep the review in `llm/analysis-response.md`. The nine-file packet
-does not change. The shared baseline rules in `@choom/baseline-model` enforce the
-documentation, source-use and system-entry limits, as the viewer does. The
-publisher and Stage 6 also apply the YAML profile and the display limits above,
-so a published baseline passes the viewer's decoder and display limits. Reader
-success does not replace source review or the publisher's provenance checks.
+The shared baseline rules in `@choom/baseline-model` enforce the
+documentation, source-use and system-entry limits, as the viewer does. The save
+pass and `baseline next` also apply the YAML profile and the display limits above,
+so a saved baseline passes the viewer's decoder and display limits. Reader
+success does not replace a review of the source.
 
 ## Version 4 system entry points
 
@@ -638,21 +532,20 @@ version 2 to 4 fields, checks, and limits, and the version 3 and 4 arrow rules.
 The reader checks the syntax only. See the
 [baseline contract](../../../cookbook/interfaces/baseline.md) for the full rules.
 
-Older runs can publish version 5 from Stage 5 on, and `baseline next` preserves
-the version. New project-keyed runs publish version 6. Stage 4 maps whole files.
-Stage 5 can divide those files into parts in either format. The producer checks
-the selectors against the saved snapshot.
+In the six stages, an older run published version 5 from Stage 5 on, and a run
+with a project key published version 6. Stage 4 mapped whole files, and Stage 5
+could divide them into parts in either format. `baseline next` keeps the version
+of its parent. The save pass writes no symbol selector.
 
 - A version 5 component can own only symbols: `paths` can be empty when
   `symbols` is not.
 - A symbol has one direct owner: two components cannot name the same
   `{ path, symbol }`. As for paths, a parent does not repeat its child's symbols.
-- Each selector divides its file. The record checks find the parts in the syntax
-  tree of the saved file and compare them with the units of the
-  [code mapping](#code-mapping). A selector whose file does not declare the
-  symbol at the top level matches nothing and is refused, and the message names
-  the selector. A reserved word is not refused for its spelling: `default` names
-  an anonymous default export.
+- In a run of the six stages, each selector divided its file. The record checks
+  found the parts in the syntax tree of the saved file and compared them with the
+  units of the code mapping. They refused a selector whose file did not declare
+  the symbol at the top level. A reserved word was not refused for its spelling:
+  `default` names an anonymous default export.
 
 ## Stage 1 role evidence and project key
 
@@ -661,7 +554,7 @@ roles. Its `useReview` contains the supported site roles, each with evidence, an
 an assessment of the unit. An exclusive non-production classification requires a
 declaration or complete review. A partial review lists its limits. A known test
 site can coexist with unknown unit scope. The [intake contract](../../../cookbook/interfaces/producer-boundary-intake.tsp)
-defines these fields and the candidate and priority fields below.
+defines these fields.
 
 Stage 1 saves `projectKey` and `referenceBaseline` in `evidence/stage1-inputs.json`
 and the published run manifest. An optional reference is the exact bytes of a validated
@@ -671,13 +564,29 @@ Its SHA-256 is computed before decoding. The key comes from that file, an explic
 in 4096 UTF-8 bytes. Stage 1 keeps its exact text and rejects conflicting keys before
 creating the run folder.
 
+For a pass run, Stage 1 also saves `workflow: passes` in `evidence/stage1-inputs.json`
+and in the run manifest. A run of the six stages has no such field in either record.
+Stage 1 `verify` refuses a run whose two records give different workflows. See the
+[run manifest](#run-manifest).
+
 ## Version 6 boundary review
 
-Stage 1 still seeds an empty version 1 baseline. New Stage 4 and 5 proposals carry
-`formatVersion: 6` and the [boundary review](../../../cookbook/interfaces/baseline-boundaries.tsp).
-Use the frozen project key, selected inventory's original SHA-256, captured source identity,
-analysis roots and selected code mapping. Stage 4 uses whole files. Stage 5 binds both ends
-of each site against the final file, symbol or remainder. Retain unknown ownership explicitly.
+Version 6 adds the [boundary review](../../../cookbook/interfaces/baseline-boundaries.tsp)
+of one snapshot. Its identity names the frozen project key, the original SHA-256
+of the selected inventory, the captured source identity, the analysis roots and
+the selected code mapping. It also has the component scopes, the units, the
+operations, the accesses, the rules with their checks, the source notes and the
+limits. Unknown ownership stays explicit.
+
+The save pass writes the boundary review from the frozen model, the call graph
+and the comparison ([the fixed baseline](pass-records.md#the-fixed-baseline)).
+Its review has the status `current`, and no rules, no checks, no caller searches
+and no matches. Thus nothing in the baseline calls a leak a violation.
+
+In a run of the six stages, Stages 4 and 5 wrote the boundary review from reviewed
+source. Stage 4 used whole files, and Stage 5 bound both ends of each site to the
+final file, symbol or remainder. These rules give the meaning of the fields that
+such a run filled.
 
 Cite a reviewed source range with its snapshot-relative path, line range and file digest.
 Use the actual written import and the resolved member. Retain an observed nonpublic helper
@@ -705,549 +614,42 @@ including type references. Unresolved calls or loading sites keep the result par
 An unsupported compiler setting, resolution condition or traversal filter requires an
 unknown result.
 Add `coverage.inventoryRoots` only when the complete checked inventory accounts for
-every captured JavaScript or TypeScript file and its mapped units under those roots.
+every captured JavaScript or TypeScript file and its mapped units under those roots
+(see [Scoped unit inventories](#scoped-unit-inventories)).
 Each unit needs an owner and must appear among the units examined by that search. Use a
 repository declaration in effect or an accepted policy bound to the frozen reference and its
 digest. Keep an inferred restriction proposed.
 
-Stage 6 requires a readiness check whose ID is `boundary-review`. Cite the selected Stage 5
-proposal's `#/boundaryReview`, the selected code mapping, and the proposal's
-`#/boundaryReview/limitations` when it records limits. When an operation is
-supported, describe it. For an observed caller, cite the binding to that
-operation, access kind, direct owner and use role. A declared port may have no
-observed production caller. Give the status and scope of its caller search.
-A complete search can support zero outside callers in that role and scope.
-Include a test or tooling use when available. Preserve an unknown role with
-its reason. Correct an incorrect citation in the external readiness packet.
-A change to an observation or owner requires a new proposal. The fixed
-baseline contains the exact selected proposal bytes.
-
-## Entry analysis
-
-A candidate's `knipClaims` links each conclusion to its exact mode receipt.
-`reported` requires a completed mode and a report naming that candidate.
-A skipped or failed mode can support `unknown`. Keep launch evidence in the
-candidate's original evidence references. A Stage 3 inspection priority can cite
-a registration's operation and role or an unresolved loader's missing binding.
-Its `sourceRef` selects an inspected range and a loader also selects the exact
-`loading-search.json#/matches/N`. Stage 4 receives this clue in the selected analysis.
-
-Use these fields:
-
-| Field | Required value |
-| --- | --- |
-| `formatVersion`, `kind`, `snapshotRef` | `1`, `entry-analysis`, current snapshot ID. |
-| `previousEntryAnalysisRef` | The selected entry analysis in `discovery.before.yaml`. |
-| `planRef`, `knipRunsRef` | Preserve the prior selected references. |
-| `candidates` | Preserve prior items unchanged and in order. Append supported candidates under the restrictions below. |
-| `inspectionPriorities` | Preserve the prior list exactly. |
-| `reviewedFiles` | New source ranges actually read in this stage. Earlier ranges stay in the predecessor chain. |
-| `questions`, `gaps` | Preserve earlier records and append new evidence-supported records. Stage 4 also copies each [required gap of the candidate records](#required-gaps-of-the-candidate-records) into `gaps`. |
-| `llmReview` | `recorded`. |
-| `knipAssessment` | `{action: reuse, reason, evidenceRefs}`; explain why the saved analysis remains applicable. |
-| `reachability` | The context-specific graph selection described below. |
-| `behaviorEntries` | Source-supported behavior entry records. May be empty when none were established. A behavior entry candidate is not a behavior entry; a behavior entry can cite one. |
-| `behaviorEntryCandidatesRef` | Stage 4: the candidates that its `collect` saved, such as `s4-001-file@behavior-entry-candidates.json`. Stage 5: the value of the selected Stage 4 entry analysis. See [Behavior entry candidates](#behavior-entry-candidates). |
-
-A `reviewedFiles` item has `id`, `snapshotRef`, `path`, `sha256`, and
-`lines: [first, last]`. It must match a saved excerpt. An inspected range does not
-establish complete file coverage or runtime execution.
-
-Set `reachability` to:
-
-```text
-status: assessed-with-limits
-method: context-specific-source-graph-traversal
-dependenciesRef: selected graph-results artifact ID
-reason: explanation of scope and limits
-contexts: [{id: context ID, resultRef: graph artifact ID + '#/contexts/N/reachability'}]
-```
-
-Use the graph context order and zero-based `N`. Do not combine incompatible
-contexts. The deterministic graph result owns the traversal, not the LLM.
-
-Each behavior entry has `id`, `kind`, `expression`,
-`source: {path, lines: [first, last]}`, `fileEntryRefs`, `componentRef`, and
-`evidenceRefs`. File entry references must name retained candidates. The source
-must belong to that component and lie within a cited reviewed range. The entry
-cites the reviewed range itself. One of its `evidenceRefs` is the ID of a
-`reviewedFiles` item of the selected entry analysis, or of an earlier one that
-it names. The lines of that item include the lines of the source. A JSON Pointer
-to a field of the range does not count. A reviewed range takes the ID of the
-excerpt that the review read. Thus an excerpt that no `reviewedFiles` item names
-is not a reviewed range, also when the excerpt has the same path and lines. The
-shared record checks of Stages 4 to 6 refuse such an entry, such as with
-`Behavior entry s4-001-orders-route does not cite a reviewed range that contains
-its site. An excerpt that no review read is not a reviewed range.`
-
-New candidates may describe unresolved expressions, non-JavaScript/TypeScript
-entries outside the graph profile, or JavaScript/TypeScript files already in the
-saved graph roots. They still need evidence and explicit scope limits. They do
-not change saved entry patterns or turn an unresolved candidate into a root.
-
-This publisher preserves tool settings and the graph root set. If those need to
-change during Stage 4 review, stop before publication and return to the affected
-earlier cookbook with fresh attempt IDs. Once Stage 4 has been published, these
-helpers cannot rewind the model. A later root/settings change needs a new run
-with a new capture and corrected settings. That capture can use the saved
-snapshot as its source if the original exclusions and limits remain explicit.
-Do not publish facts that depend on analysis with different inputs.
-
-## Behavior entry candidates
-
-Stage 4 `collect` saves `behavior-entry-candidates.json`: the candidates that the
-pinned Choom behavior entry rules found in the source files of the graph scope
-and in the `package.json` files of the snapshot, and the files that the default
-patterns of the Knip plugins in the Stage 2 profile select.
-The [stage 4 cookbook](step-4-cookbook.md#find-the-behavior-entry-candidates)
-gives the rules, the fields and the limits. The Stage 4 entry analysis names the
-record as `behaviorEntryCandidatesRef`, and the Stage 5 entry analysis keeps that
-value. The Stage 4/5 publisher refuses any other value.
-
-`behaviorEntries` and the candidates are different records. A candidate is tool
-evidence that a syntax rule found (`found: syntax-rule`), or a file that a Knip
-plugin pattern selects (`found: knip-plugin-pattern`). A behavior entry is a
-reviewed record with a component owner and a reviewed source range. A behavior
-entry can cite a candidate in its `evidenceRefs`.
-
-The Knip plugin patterns come from the Stage 2 `preflight.json` that the Knip
-receipts of the entry analysis name (`knipRunsRef`, then `preflightRef`). Stage 2
-keeps every Knip plugin turned off and records the patterns that it copies in place
-of the plugins (see the
-[Stage 2 cookbook](step-2-cookbook.md#knip-plugin-patterns)):
-
-| Field of `preflight.json` | Meaning |
-| --- | --- |
-| `pluginEntryPatterns` | Each copied pattern, as `knip-profile.json` holds it in the entry patterns of its workspace: `workspace`, `manifest` (the `package.json` whose dependency turned the plugin on: the workspace manifest or the manifest of a workspace that holds it), `plugin` (the Knip plugin name), `dependency`, `field` (`entry`, or `production` with a final `!` on the pattern) and `pattern`. |
-| `pluginPatternsNotCopied` | Each static pattern of a found plugin that the profile does not copy, with the same fields and the pattern of Knip, and `reason`: it looks like a settings file by its name (a test of names with known misses, which the Stage 2 cookbook lists), or it is a negation. |
-| `pluginsNotCopied` | Each found plugin that adds no pattern: `workspace` (or `null` for a manifest that is not a workspace of the plan), `manifest`, `plugin`, `dependency` and `reason`. A plugin that Knip 6.44.1 turns on without a dependency of its enablers (always, by files or manifest fields, or only in its code) has one item, with `workspace`, `manifest` and `dependency` set to `null`. |
-
-When the selected entry analysis names the candidates, the shared record checks
-of Stages 4, 5 and 6 check them against the saved snapshot:
-
-- The name is a registered `behavior-entry-candidates.json` artifact of the
-  current snapshot with `formatVersion: 1`. `status` is `partial` when
-  `omittedCandidates` is more than 0, and `completed` otherwise.
-- `rulesRef` is a registered artifact whose SHA-256 is `rulesSha256`. Each
-  syntax-rule candidate and each settings gap names a rule of that list by
-  `ruleId`, `ruleVersion` and `entryKind`.
-- Each syntax-rule candidate has exactly the fields of the record,
-  `found: syntax-rule`, `role: test` with a `roleRef` or `role: unknown` with
-  `roleRef: null`, a `nameReason` only when `name` is null, and a
-  `handlerReason` only when `handler` is null. Collect gives `role: test` only
-  when a role record of the Stage 1 review (`review-001`) whose roles include
-  `tests` has a selector that is the exact path of the file or a folder that
-  holds it; a glob selector or another role name gives no test role.
-- `path` and `sha256` name an indexed file of the inventory. `range` lies in the
-  saved text of that file, and the text at the range is `expression`, or starts
-  with it when `truncated` is true. Lines end at CRLF, CR, LF, U+2028 and
-  U+2029, as TypeScript counts them, and a byte order mark is not counted.
-- A `handler` names an indexed file, and its `range` lies in the saved text of
-  that file. It has exactly `path` and `range`. The handler of a candidate of a
-  `package-bin` rule also has `evidence`, which names how the record links the
-  file: `kind: snapshot-file` and `binFile`, the path of the handler, or
-  `kind: compiler-output` with `binFile`, `compilerSettingsRef`, `outDir` and
-  `rootDir`.
-- A gap is an `unknown-settings-value` gap, which the checks locate as they
-  locate a candidate, or a `missing-compiler-input` gap.
-- A candidate with `found: knip-plugin-pattern` has exactly `found`, `role`,
-  `roleRef`, `path`, `sha256`, `workspace`, `manifest`, `plugin`, `dependency`,
-  `field`, `pattern` and `patternRef`, with the role rule of the other candidates.
-  `patternRef` is the preflight record that the Knip receipts of the entry
-  analysis name, followed by `#/pluginEntryPatterns/` and an index of that list. The
-  pattern there has the same `workspace`, `manifest`, `plugin`, `dependency`,
-  `field` and `pattern`. `path` and `sha256` name an indexed file of the inventory.
-
-These checks show that the candidates match the saved files. They do not show
-that a candidate is a real entry or that the list is complete. The checks do not
-match a Knip plugin pattern against its path again, as they do not run the rules
-again.
-
-### Required gaps of the candidate records
-
-Each gap that a candidate record lists, and a record with `status: partial`, need
-a gap that cites them. After it saves `behavior-entry-candidates.json` and
-`resource-access-candidates.json`, Stage 4 `collect` saves these gaps in
-`required-gaps.json`. The record has the form of the
-[contract](../../../cookbook/interfaces/producer-run-records.tsp), as the
-[required gaps](#required-gaps) of the Knip outcomes do. The collect receipt
-records the file, and `finish` registers it as `<attempt>-file@required-gaps.json`.
-
-```json
-{
-  "formatVersion": 1,
-  "gaps": [
-    { "id": "s4-001-behavior-entry-gap-001", "kind": "unknown-settings-value", "subjectRefs": ["web/vite.config.ts"],
-      "reason": "The behavior entry rule vite-build-rollup-options-input (version 1) cannot read the value at line 9, column 16 of web/vite.config.ts. The value at the property path is not a string literal, so it is known only at run time.",
-      "evidenceRefs": ["s4-001-file@behavior-entry-candidates.json#/gaps/0"] },
-    { "id": "s4-001-resource-access-gap-001", "kind": "tool-outcome", "subjectRefs": ["snapshot-001"],
-      "reason": "The resource access candidates are partial: the record keeps the first 10000 candidates and leaves out 12.",
-      "evidenceRefs": ["s4-001-file@resource-access-candidates.json#/status"] }
-  ]
-}
-```
-
-| Field of a gap | Value |
-| --- | --- |
-| `id` | `<attempt>-behavior-entry-gap-` for the behavior entry candidates, or `<attempt>-resource-access-gap-` for the resource access candidates. After it comes the position of the gap among the required gaps of its record, from 1 in three digits. The gaps of a record are in the order of its `gaps`, and the gap of a partial record is last. The gaps of the behavior entry candidates come first. |
-| `kind` | The `kind` of the gap in the record, or `tool-outcome` for a partial record. |
-| `subjectRefs` | The file (`path`) of an `unknown-settings-value` gap; the `subjectRefs` of a `missing-compiler-input` gap, which is the snapshot file that names the input; or the snapshot ID for a partial record. |
-| `reason` | For an `unknown-settings-value` gap, the rule, the line and the column of the value, and then the `reason` of the gap. For a `missing-compiler-input` gap, its `reason`. For a partial record, the number of the candidates that the record keeps and of those that it leaves out. |
-| `evidenceRefs` | The gap in its record, `<record artifact ID>#/gaps/N`, or the status of a partial record, `<record artifact ID>#/status`. |
-
-Both records read the scope with the same snapshot projects. So a compiler input
-that the snapshot does not hold is usually a gap of both records. Each record then
-gives its own required gap. The record has no gap when neither candidate record
-lists a gap and both are `completed`.
-
-The review prompt of `collect` lists the required gaps. The Stage 4 entry analysis
-copies each required gap into its `gaps` exactly, in any place of the list. The
-discovery has the same gaps. Stage 5 keeps them, as it keeps every earlier question
-and gap. `check`, `finish` and `verify` of the Stage 4/5 publisher give the
-required gaps again. They read the candidate records of the Stage 4 attempt that
-the entry analysis names (`behaviorEntryCandidatesRef`). In Stage 5, that is still
-the Stage 4 attempt. They refuse:
-
-- a `required-gaps.json` that differs from those gaps;
-- an entry analysis that leaves out or changes a required gap, such as with
-  `The entry analysis leaves out the required gap s4-001-behavior-entry-gap-001.
-  Copy each gap of s4-001-file@required-gaps.json exactly.`
-
-No ID form is reserved, as for the [Knip required gaps](#required-gaps).
-
-The shared record checks of Stages 4 to 6 also check that a gap cites each of
-these outcomes of the selected candidate records. See
-[Tool results of the selected history](#tool-results-of-the-selected-history).
-
-## Code mapping
-
-Use `formatVersion: 1`, `kind: code-mapping`, `snapshotRef`, `scope`, `units`,
-and a nonempty `limits` string array. The scope has:
-
-```text
-inventoryRef: current inventory artifact ID
-basis: all-inventoried-regular-files
-unitKind: file, or file-or-part in Stage 5 when symbol selectors divide a file
-inspectionMeaning: explanation of reviewed vs unreviewed
-selectedEntryAnalysisRef: current attempt entry-analysis ID
-historicalEntryAnalysisRefs: predecessor IDs, newest first, following the whole chain
-```
-
-A code unit is a file or a recorded part of a file. Start with files. Divide a
-file only when a boundary inside it needs examination. With `unitKind: file`,
-every inventory file appears exactly once in `units`. Each unit has `id`,
-`path`, `sha256`, nonempty `roles`, `owner`, `membershipRef`, `inspection`,
-`reason`, and nonempty `evidenceRefs`. Stage 4 always uses `unitKind: file`.
-
-An owner is a component ID or null. With an owner, `membershipRef` points to that
-component's membership statement in the proposed baseline. With no owner, it is
-null and `reason` explains the uncertainty. Exact ownership must agree with all
-membership selectors. `inspection` is `reviewed` if any range for that path occurs
-in the selected entry-analysis chain; otherwise it is `unreviewed`. This flag is
-not full-file coverage. Keep the ranges in their source review records.
-
-Ownership and inspection answer different questions. A declared input can have
-an owner without an inspected body; a reviewed shared contract can still have
-an unknown exclusive owner. Shared artifact links do not assign ownership.
-A mixed test can follow its main workflow owner while exercising another
-component. Explain unknown ownership and deferred inspection using the checked
-scope and missing evidence, without a catch-all component or unused-code claim.
-
-### Divided files
-
-With `unitKind: file-or-part`, each unit also has `unitKind`: `file`, `symbol`
-or `rest`. The [symbol selectors](#version-5-symbol-selectors) of a version 5
-baseline divide each file that they name; every other inventory file is one
-`file` unit with the fields above. A divided file has no file unit. It has:
-
-- one `symbol` unit for each symbol that a selector names in the file, owned by
-  the component of the selector;
-- one `rest` unit for all other text of the file, when there is other text. Its
-  owner is the component whose path selectors select the file, by the rules of a
-  file unit. When no path selector selects the file, the rest has
-  `owner: null`, `membershipRef: null` and `reason: no-path-owner`.
-
-A symbol unit has exactly `id`, `unitKind`, `path`, `sha256`, `symbol`,
-`ranges`, `roles`, `owner`, `membershipRef`, `inspection`, `reason` and
-`evidenceRefs`. A rest unit has the same fields without `symbol`. `path` and
-`sha256` name the inventory file, as for a file unit. `ranges` is a nonempty
-list of `[start, end]` ranges of `{ line, column }` positions, 1-based, from the
-first character to the position after the last character. A rest often has
-several ranges, because a symbol can be in the middle of the file.
-
-The two units of `src/billing.ts`, a file of 10 lines, when the selector of
-`pricing` names `computePrice` on lines 7 to 10 and `billing` owns the file by its
-paths:
-
-```json
-[
-  { "id": "s5-001-unit-billing-price", "unitKind": "symbol", "path": "src/billing.ts",
-    "sha256": "<inventory digest>", "symbol": "computePrice",
-    "ranges": [[{ "line": 7, "column": 1 }, { "line": 10, "column": 2 }]],
-    "roles": ["source"], "owner": "pricing",
-    "membershipRef": "s5-001-file@baseline.proposed.yaml#/components/3/membership",
-    "inspection": "reviewed", "reason": "Pricing names computePrice.", "evidenceRefs": ["s5-001-source-excerpt-002"] },
-  { "id": "s5-001-unit-billing-rest", "unitKind": "rest", "path": "src/billing.ts",
-    "sha256": "<inventory digest>",
-    "ranges": [[{ "line": 1, "column": 1 }, { "line": 7, "column": 1 }], [{ "line": 10, "column": 2 }, { "line": 11, "column": 1 }]],
-    "roles": ["source"], "owner": "billing",
-    "membershipRef": "s5-001-file@baseline.proposed.yaml#/components/2/membership",
-    "inspection": "reviewed", "reason": "The paths of billing select the file.", "evidenceRefs": ["s5-001-source-excerpt-002"] }
-]
-```
-
-The producer finds the parts in the syntax tree of the saved file and runs no
-code:
-
-- A symbol is the name of a top-level declaration of the file: a function,
-  class, interface, type, enum or namespace, or a variable statement that
-  declares one name. An anonymous default export (`export default function ()
-  {}`, `export default class {}` or `export default` with a value) is the symbol
-  `default`; a named default export is the symbol of its name. Imports,
-  re-exports and other statements are not symbols. They stay in the rest, with
-  the module setup, comments and white space.
-- A symbol unit holds each declaration of the name, with the comments directly
-  above it, with no blank line between, and the comments after it on its last
-  line. Declarations of the name that follow each other, such as the overloads
-  of a function, share one range. Separate declarations of one name, such as two
-  parts of a merged interface, give several ranges.
-- The ranges of the units of a file cover its text with no gap and no overlap.
-  Lines end at CRLF, CR, LF, U+2028 and U+2029, as TypeScript counts them, and a
-  byte order mark is not counted.
-
-The record checks of Stages 5 and 6 divide each such file and refuse units that
-differ from these parts. The refusal gives the units that the file must
-have, with their owners and ranges; copy them into the mapping. The checks also
-refuse a selector of a name that the file does not declare at the top level, a
-declaration with several names, such as `export const a = 1, b = 2`, and a file
-with syntax errors, a file that is not JavaScript or TypeScript, is not UTF-8
-text or is larger than 2 MiB. They refuse a file unit of a divided file, and
-symbol or rest units of a file that no selector divides.
-
-The `inspection` of a part follows its file, as for a file unit. The checks of
-the source sites stay at file level: a behavior entry, a resource observation, a
-source use or a system entry in a divided file can name the owner of any unit of
-that file. The component check of an inspected path uses the parts: a reviewed
-range covers a part when one of the ranges of the part has text on one of its
-lines (see [Discovery](#discovery)). The graph edges and the evidence of Stage 5
-`collect` name whole files. The Stage 5 parts request records the
-[dependencies of file parts](#dependencies-of-file-parts).
-
-### Dependencies of file parts
-
-After Stage 5 `collect`, `stage-5 parts PATH SYMBOL [SYMBOL ...]` divides one
-indexed file by the named symbols, as the symbol selectors do, and saves the
-numbered record `parts-NNN.json` (see the
-[stage 5 cookbook](step-5-cookbook.md#find-the-parts-of-a-file-and-their-dependencies)).
-It lists the dependencies of the file at both levels: each dependency that
-belongs to a part, under that part, and each other dependency at file level, with
-its reason. The record starts with `formatVersion: 1`, `attemptId`, `runRef` and
-`snapshotRef`, and has these fields:
-
-| Field | Value |
-| --- | --- |
-| `path`, `sha256`, `symbols` | The file, its inventory digest, and the symbols of the request, each once, in request order. |
-| `sourceSitesRef` | The Stage 4 `source-sites.json` that the dependencies name. |
-| `tool` | `name`, and the `tsMorph` and `typescript` versions that Stage 5 start pinned. |
-| `parts` | One part for each symbol, in file order, and then a rest part when the file has other text. A part has `unitKind` (`symbol` or `rest`), `symbol` for a symbol part, `ranges` and `dependencies`. |
-| `fileDependencies` | The dependencies that stay at file level, in source order, each with its `reason`, and `usedIn` for a shared one. |
-| `notes` | What the record covers and what it does not. |
-
-A part names one code unit of the divided file: the symbol unit of its symbol,
-or the rest unit. Its `ranges` are the ranges that the code mapping must give
-that unit. A dependency is a loading site of the file, as Stage 4 `collect` lists
-them in `source-sites.json`: an import, a re-export, an import `=`, an import
-type, a dynamic import, and a `require` or `require.resolve` call. A resource call
-is not a dependency. A dependency has `siteRef` (the saved site, or `null` when
-no saved site matches), `kind`, `specifier`, `typeOnly`, `dynamic`, `range`,
-`expression` (clipped after 4096 code units), `truncated` and `localNames`.
-
-Each dependency is in one part or at file level. It is never left out, and never
-in two places:
-
-- A site that binds local names belongs to the part that holds all the uses of
-  those names. Such a site is an import, an import `=` with a module, or a
-  JavaScript `require` that the compiler reads as an import. A type-only import
-  follows the same rule.
-- A site with uses in several parts stays at file level with the reason `shared`,
-  and `usedIn` lists those parts. A site with no use has the reason `unreferenced`.
-- An import that binds no name, such as `import './setup'`, loads its module for
-  its effects, and a site with a computed module name, such as `import(name)` or
-  `require(name)`, can load any module. Both stay at file level with the reason
-  `not-resolved`, also when a symbol holds the site.
-- Any other site belongs to the part that holds it: a re-export, which is always
-  in the rest, and a dynamic import, `require`, `require.resolve` or import type
-  with a literal module name.
-
-The TypeScript type checker of a project that holds only the saved file finds the
-uses. A use is a name that refers to the local symbol that the site binds, so
-another declaration with the same name is not a use. The project reads no other
-file and resolves no import. A use without a name in the file, such as the JSX
-factory of JSX syntax or a type in a JSDoc comment, is not found. A use shows that
-a part names the dependency, not that the code runs. The record names no owner.
-
-The parts of `src/billing.ts` that `computePrice` divides, from a fixture run
-(the fields of the dependencies are shortened):
-
-```json
-{
-  "path": "src/billing.ts", "symbols": ["computePrice"], "sourceSitesRef": "s4-check-file@source-sites.json",
-  "parts": [
-    { "unitKind": "symbol", "symbol": "computePrice", "ranges": [[{ "line": 13, "column": 1 }, { "line": 16, "column": 2 }]],
-      "dependencies": [{ "siteRef": "s4-check-file@source-sites.json#/sites/0", "kind": "import",
-        "specifier": "./money", "expression": "import { round } from './money';", "localNames": ["round"] }] },
-    { "unitKind": "rest", "ranges": [[{ "line": 1, "column": 1 }, { "line": 13, "column": 1 }],
-      [{ "line": 16, "column": 2 }, { "line": 17, "column": 1 }]],
-      "dependencies": [{ "siteRef": "s4-check-file@source-sites.json#/sites/1", "kind": "import",
-        "specifier": "./rate", "expression": "import { rate } from './rate';", "localNames": ["rate"] }] }
-  ],
-  "fileDependencies": [
-    { "siteRef": "s4-check-file@source-sites.json#/sites/2", "kind": "import", "specifier": "./setup",
-      "expression": "import './setup';", "localNames": [], "reason": "not-resolved" },
-    { "siteRef": "s4-check-file@source-sites.json#/sites/3", "kind": "dynamic-import", "specifier": null,
-      "expression": "import('./plugins/' + pluginName)", "localNames": [], "reason": "not-resolved" }
-  ]
-}
-```
-
-## Resource observations
-
-Use `formatVersion: 1`, `kind: resource-observations`, `snapshotRef`, `scope`,
-`observations`, a nonempty `limits` string array, and `resourceAccessCandidatesRef`.
-In Stage 4, `resourceAccessCandidatesRef` names the candidates that its `collect`
-saved, such as `s4-001-file@resource-access-candidates.json`; in Stage 5, it keeps
-the value of the selected Stage 4 resource observations. The Stage 4/5 publisher
-refuses any other value. Scope has
-`method: source-inspection`, `reviewedFilesRef` pointing to the current entry
-analysis's `#/reviewedFiles`, and `historicalEntryAnalysisRefs` as in the mapping.
-
-Each observation has `id`, `componentRef`, `source: {path, lines: [first, last]}`,
-`operation`, `target`, `context`, and nonempty `evidenceRefs`. `target` has
-`expression`, `resourceRef` (a modeled resource ID or null), and
-`identity: symbolic` or `unknown`. The actor must own the source file. The source
-site must lie within a cited reviewed range: the observation cites the reviewed
-range itself, as a [behavior entry](#entry-analysis) does. Describe only the
-inspected access; do not infer a complete mutation history or exclusive access
-policy.
-Syntax-query matches identify sites to inspect. Establish the actor, operation
-and source context before adding an observation; a registration inside a
-deferred function body is not automatically a module-start effect. These
-records remain source observations, not runtime verification.
-
-The record keeps observed access separate from inferred identity and ownership:
-
-- The candidates that it names are observed access syntax only: sites,
-  operations and names. A candidate with a name has the identity
-  `inferred-from-name`, a candidate without a name has the identity `unknown`, and
-  no candidate names an owner. Two sites with the same table name need not use the
-  same table.
-- An observation records an inspected access: the code that accesses
-  (`componentRef`, the mapped owner of the source file, not the owner of the
-  resource), the `operation`, the `source`, the `context`, and the target. The
-  target keeps its observed `expression` apart from its inferred identity:
-  `identity` (`symbolic` or `unknown`) and `resourceRef`, a modeled resource or
-  `null`.
-- Resource ownership is an intent statement (`owner`) in the proposed baseline,
-  with its own status and evidence. When a site accesses the resource, follow
-  its expression through any arguments or settings that select the target.
-  Compare that target with the resource named by the ownership evidence. A plan
-  naming the owner of a future store supports only that plan. For a caller-selected
-  path with no established link to a modeled resource, retain the expression and
-  set `target.resourceRef` to null. If the modeled resource's owner
-  is unknown, keep `owner.value: null` and name `<resource-id>.owner` in a
-  discovery question or gap.
-
-## Resource access candidates
-
-Stage 4 `collect` saves `resource-access-candidates.json`: the calls that the
-pinned Choom resource access rules found in the source files of the graph scope, and
-each resource call site of `source-sites.json` that no rule found, with confidence
-`name-only`. The [stage 4 cookbook](step-4-cookbook.md#find-the-resource-access-candidates)
-gives the rules, the fields and the limits. The Stage 4 resource observations name
-the record as `resourceAccessCandidatesRef`, and the Stage 5 resource observations
-keep that value.
-
-When the selected resource observations name the candidates, the shared record
-checks of Stages 4, 5 and 6 check them against the saved snapshot:
-
-- The name is a registered `resource-access-candidates.json` artifact of the
-  current snapshot with `formatVersion: 1`. `status` is `partial` when
-  `omittedCandidates` is more than 0, and `completed` otherwise.
-- `rulesRef` is a registered artifact whose SHA-256 is `rulesSha256`, and
-  `sourceSitesRef` is a registered `source-sites.json` of the current snapshot.
-- Each candidate has exactly the fields of the record, so it names no owner. A
-  candidate with confidence `receiver-import` or `receiver-type` names a rule of the
-  list by `ruleId` and `ruleVersion`, with the `library`, `resourceKind` and
-  `operation` of that rule, and a `siteRef` or `null`. A `name-only` candidate has
-  `null` in those five fields and a `siteRef`.
-- A candidate with a name has `identity: inferred-from-name` and no `nameReason`; a
-  candidate with a `null` name has a `nameReason` and `identity: unknown`.
-- `path`, `sha256`, `range`, `expression` and `truncated` follow the rules of the
-  behavior entry candidates. A `context` of kind `module` has a `null` name and
-  range; a `context` of kind `function` or `method` has a range in the saved text of
-  the same file.
-- A `siteRef` names a `resource-call-candidate` site of the source sites with the same
-  path, digest and expression. A `completed` record names each such site in a
-  candidate.
-- Each gap is a `missing-compiler-input` gap.
-
-These checks show that the candidates match the saved files and the saved source
-sites. They do not show that a candidate accesses a resource, which resource it
-uses, or that the list is complete.
-
-Each gap of the record, and a `partial` status, gives a required gap with an ID
-that starts with `<attempt>-resource-access-gap-`. The review copies it exactly;
-see [Required gaps of the candidate records](#required-gaps-of-the-candidate-records).
-
 ## Discovery
 
-Top-level fields are exactly `formatVersion: 1`, `kind: architecture-discovery`,
-`runRef`, `entryAnalysisRef`, `codeMappingRef`, `dependenciesRef`,
-`resourceAccessRef`, `overview`, `inspectedPaths`, `questions`, and `gaps`.
-Leave `baselineRef` and `baselineDigest` absent: Stage 6 adds them to the
-[fixed discovery result](#fixed-discovery-result).
+The discovery of Stage 1 (`discovery-001`, saved as
+`evidence/stage1-discovery.yaml`) has exactly `formatVersion: 1`,
+`kind: architecture-discovery`, `runRef`, `questions`, and `gaps`. Stage 1
+`finish` also saves it as the working draft `discovery.yaml` of the run root.
 
-`overview` has `text` and nonempty `evidenceRefs`. `inspectedPaths` contains source
-paths actually reviewed. Each has `id`, `description`, `entryPointRef` naming a
-behavior entry, nonempty `componentIds`, `evidenceRefs`, `limits`, and `steps`.
-Each step has `action` and `evidenceRefs`. Include the entry's owner among the
-path's components. These are source inspections, not runtime traces.
-Each step cites at least one reviewed range itself, as a behavior entry does.
-One of its `evidenceRefs` is the ID of a `reviewedFiles` item of the selected
-entry analysis or of an earlier one that it names. The ID can have an empty
-JSON Pointer (`id#`). A JSON Pointer to a field of the range, such as
-`id#/lines`, does not count. An excerpt that no `reviewedFiles` item names is
-not a reviewed range, also when it has the same path and lines. Each other
-saved source range that a step cites must also be a reviewed range. A step can
-also cite other records, such as a graph or references record, for its scope.
-Each component in `componentIds` owns, in the selected code mapping, a file or a
-part that a reviewed range cited by the steps covers. A reviewed range covers a
-file unit of its file. It covers a part of a divided file when one of the
-ranges of the part has text on one of its lines. A range that only the path
-cites, and not a step, does not count. The shared record checks of Stages 4
-to 6 refuse a path that breaks these rules, such as with `Inspected path
-s4-001-orders-path step 2 does not cite a reviewed range. An excerpt that no
-review read is not a reviewed range.` or `Inspected path s4-001-orders-path
-names the component cli, but no reviewed range that its steps cite covers code
-that cli owns.`
+The [fixed discovery result](#fixed-discovery-result) has exactly
+`formatVersion: 2`, `kind: architecture-discovery`, `runRef`, `entryAnalysisRef`,
+`codeMappingRef`, `dependenciesRef`, `resourceAccessRef`, `overview`,
+`inspectedPaths`, `questions`, `gaps`, `baselineRef`, and `baselineDigest`.
+`overview` has `text` and nonempty `evidenceRefs`. In a pass run, the save pass
+gives each field its value
+([the fixed discovery result](pass-records.md#the-fixed-discovery-result)):
+`inspectedPaths` is an empty list, and `entryAnalysisRef` and `resourceAccessRef`
+name a record that says that the pass workflow does not assess these facts. In a
+run of the six stages, the references named the records of Stages 2 to 5, and
+`inspectedPaths` held the source paths that a review read. The working discovery
+of Stages 4 and 5 had the same fields with `formatVersion: 1`, and without
+`baselineRef` and `baselineDigest`.
 
 Questions have `id`, `subjectRefs`, `text`, and `evidenceRefs`. Gaps have `id`,
-`kind`, `subjectRefs`, `reason`, and `evidenceRefs`. Both lists must be identical
-to the lists in the current entry analysis. Keep unsupported languages, missing
+`kind`, `subjectRefs`, `reason`, and `evidenceRefs`. Keep unsupported languages, missing
 inputs, deferred areas and unknown ownership visible.
 An analysis that did not run fully keeps its result record, and a gap cites that
-result. The action that saves a tool record gives the required gaps of its
-outcomes. The stage that publishes the record refuses an analysis that does not
-copy each required gap exactly. Stage 1 `finish` adds the gaps of the
+result. Stage 1 `finish` adds the gaps of the
 [settings record](#settings-record) and the [Git identity record](#git-identity-record).
-Stage 2 `finish` checks the copies of the [Knip required gaps](#required-gaps).
-The Stage 3 finalizer checks the copies of the
-[Stage 3 required gaps](#stage-3-required-gaps). The Stage 4/5 publisher checks
-the copies of the
-[required gaps of the candidate records](#required-gaps-of-the-candidate-records).
-The shared record checks of Stages 4 to 6 then check that each
-[tool result of the selected history](#tool-results-of-the-selected-history)
-has a gap that cites it.
+The save pass adds the gaps of the facts that the pass workflow does not assess,
+of the limits of the call graph, of the files without an owner and of the members
+of the class `unknown`.
 The lists also retain history and linked clarification notes. Their lengths
 are record counts, not counts of unresolved questions or defects.
 A question or gap has exactly these fields. A linked note that answers or narrows
@@ -1262,70 +664,20 @@ IDs are unique across questions and gaps, there are at most 5,000 questions and
 gaps together, and all text values of the discovery have at most 4 MiB together.
 For a deferral of many files, name a folder as `<folder>/**`, or a component, in
 `subjectRefs`.
-Later stages keep each question and gap unchanged, so every stage checks these
-rules where a record enters the run: Stage 1 `finish`, Stage 2 `plan` and
-`finish`, the Stage 3 finalizer, and the Stage 4/5 publisher with the shared
-record checks. A refusal starts with "The questions and gaps do not match the
-discovery contract of the viewer." and names the field, such as
-`The discovery result exceeds a limit at gaps.0.subjectRefs`. Stage 6 checks the
-fixed result again (see [Fixed discovery result](#fixed-discovery-result)).
-Each subject also names a snapshot file, a snapshot folder written as
-`<folder>/**`, the snapshot ID, a question or gap, an entry candidate or a
-baseline item, as [IDs and evidence](#ids-and-evidence) gives. Stage 1 `finish`,
-Stage 2 `plan` and `finish` and the Stage 3 finalizer check this after the limits
-for the records that they add. The shared record checks of Stages 4 to 6 check it
-after the limits for every question and gap. This includes the records that
-earlier stages froze.
-
-Stage 4 selects its own graph-results artifact. Stage 5 reuses that graph and
-selects its new mapping, resource observations and entry analysis. Source ownership
-changes must be reflected in paths, behavior entries and resource actors.
-
-### Tool results of the selected history
-
-The shared record checks of Stages 4 to 6 list the tool results of the selected
-history whose outcome needs a gap. Stage 6 `verify` runs these checks too. For
-each tool result, the checks give the required gap with the rules of its stage.
-The evidence reference of that gap is the tool result:
-
-| Tool result | Outcome that needs a gap | Evidence reference |
-| --- | --- | --- |
-| A gap that the [settings record](#settings-record) or the [Git identity record](#git-identity-record) lists | Each gap | `settings-001#/gaps/N` or `git-identity-001#/gaps/N` |
-| The Knip preflight of the Knip receipts that the selected entry analysis names (`knipRunsRef`, then `preflightRef`) | `unsupported` | `<attempt>-preflight` |
-| A run of these Knip receipts | `failed` or `skipped` | `<attempt>-knip-runs#/runs/N` |
-| The symbol mentions of a Stage 3 attempt of the selected history | `partial`, `unavailable` or `skipped` | `<attempt>-file@symbol-mentions.json` |
-| A gap that an exports record of such an attempt lists | Each gap | `<attempt>-file@exports-NNN.json#/gaps/M` |
-| A gap that a candidate record lists: the behavior entry candidates that the selected entry analysis names (`behaviorEntryCandidatesRef`), or the resource access candidates that the selected resource observations name (`resourceAccessCandidatesRef`) | Each gap | `<record artifact ID>#/gaps/N` |
-| The status of such a candidate record | `partial` | `<record artifact ID>#/status` |
-
-The selected history is the selected entry analysis and each earlier entry
-analysis that `previousEntryAnalysisRef` names. A Stage 3 attempt is in it when
-its entry analysis, `<attempt>-entry-analysis`, is in it. An earlier Stage 3
-attempt can be outside it, such as an attempt before a later Stage 2 attempt.
-Its gaps stay in the discovery as history, but its tool records are not
-selected, so they give no tool result. A tool record that the run does not
-register gives no tool result either.
-
-Each tool result needs a gap of the discovery that cites it. Any gap can cite
-it, also a gap of an earlier stage. An evidence reference cites a tool result
-when it names the record of the result. When the tool result is a part of its
-record, such as a run, the reference must also point to that part or into it.
-So `s2-001-knip-runs#/runs/1/reasons/0` cites the run `s2-001-knip-runs#/runs/1`.
-A reference to the other run, or to all of the Knip receipts as
-`s2-001-knip-runs`, does not cite it. The required gap that a stage copied
-always cites its tool result.
-
-The checks refuse the first tool result that no gap cites, in the order of the
-stages, such as with `The tool result s2-001-knip-runs#/runs/1 has no gap that
-cites it. Record a gap that cites s2-001-knip-runs#/runs/1.` They do not compare
-the gap with the required gap again. The stage that published the tool record
-did that, and later stages keep each question and gap unchanged.
+The later passes keep each question and gap of Stage 1 unchanged, so Stage 1
+`finish` checks these rules before it saves the review. A refusal starts with "The
+questions and gaps do not match the discovery contract of the viewer." and names
+the field, such as `The discovery result exceeds a limit at gaps.0.subjectRefs`.
+The save pass checks the fixed result again (see
+[Fixed discovery result](#fixed-discovery-result)). Each subject also names a
+snapshot file, a snapshot folder written as `<folder>/**`, the snapshot ID, a
+question or gap, or a baseline item, as [IDs and evidence](#ids-and-evidence)
+gives. Stage 1 `finish` checks this after the limits.
 
 ### Fixed discovery result
 
-Stage 6 saves the fixed discovery result as `runs/<run-id>/discovery.yaml`.
-It changes `formatVersion` from 1 to 2, keeps the other reviewed fields in
-order with their values, and adds two fields at the end.
+The save pass saves the fixed discovery result as `runs/<run-id>/discovery.yaml`.
+Its last two fields bind it to the fixed baseline:
 
 | Field | Meaning |
 | --- | --- |
@@ -1333,116 +685,46 @@ order with their values, and adds two fields at the end.
 | `baselineDigest` | The SHA-256 of the bytes of the fixed baseline file, `baselines/<baselineRef>/baseline.yaml`, as 64 lowercase hexadecimal characters. It is the `sha256` of the baseline in the `run.yaml` registry. |
 
 IDs such as `baseline-001` repeat across runs, so an ID alone can name the wrong
-file. The digest binds the discovery result to the exact baseline file. The
-Stage 5 discovery proposal has `formatVersion: 1` and omits both fields. At
-publication, Stage 6 replaces the run-root `discovery.yaml` with the exact
-bytes of the fixed version 2 result.
+file. The digest binds the discovery result to the exact baseline file.
+`save finish` also writes the bytes of the fixed result to the run-root
+`discovery.yaml`. In a run of the six stages, Stage 6 saved the fixed result in
+the same form. It changed `formatVersion` of the reviewed discovery from 1 to 2
+and kept the other fields in order. Then it added the two fields.
 
-Stage 6 `verify` runs the shared record checks on the saved fixed baseline and
-discovery result, with the bytes of the saved baseline file. It refuses a fixed
-discovery result that is not version 2, that names another baseline ID, or whose
-`baselineDigest` is not the SHA-256 of the saved baseline file. A run that an
-older producer completed has a fixed discovery result of `formatVersion: 1`, with
-`baselineRef` and no digest. The [producer code record](#producer-code-record)
-makes such a run use its own producer version, which reads version 1. The viewer
-uses `baselineRef` and `baselineDigest` as
+A run that an older producer completed has a fixed discovery result of
+`formatVersion: 1`, with `baselineRef` and no digest. The
+[producer code record](#producer-code-record) makes such a run use its own
+producer version, which reads version 1. The viewer refuses version 1. It uses
+`baselineRef` and `baselineDigest` as
 [CR-004](../../change-requests/CR-004-discovery-in-viewer.md#binding-to-the-open-baseline)
 describes.
 
-Each Stage 6 action also checks that the viewer can open the fixed discovery
-result, with the discovery contract of the viewer (`validateDiscoveryResult` in
+The save pass checks that the viewer can open the fixed discovery result, with
+the discovery contract of the viewer (`validateDiscoveryResult` in
 `@choom/baseline-model/discovery-result`). Each question and gap has exactly its
 fields, 1 to 100 subject references and at least one evidence reference. The
 IDs are unique across questions and gaps. There are at most 5,000 questions and
 gaps together. A text has at most 16 KiB of UTF-8, an ID, a kind or a reference
-at most 4 KiB, and all text values of the file together at most 4 MiB. Stage 6
-makes this check before it saves any file, and `verify` makes it again on the
-saved file. A refusal starts with "The viewer could not open the fixed discovery
-result." and names the field, such as
-`The discovery result is invalid at questions.0: Unrecognized key: "answer"`.
-Stages 1 to 5 check each question and gap with the same rules before they save
-it (see [Discovery](#discovery)), so a record does not first fail here after
-earlier stages froze it. Do not edit saved files to pass the check.
+at most 4 KiB, and all text values of the file together at most 4 MiB. `save
+collect` makes this check before it saves a file, and `save verify` makes it again
+on the saved file. A refusal names the candidate or the fixed file and the field.
+It contains "The viewer could not open the fixed discovery result." Stage 1 checks each question
+and gap with the same rules before it saves it (see [Discovery](#discovery)), so
+a record of Stage 1 does not first fail here. Do not edit saved files to pass the
+check.
 
-Stage 6 writes the fixed discovery result as YAML without aliases, also when the
-working discovery repeats a value through a YAML alias. Before it saves any file,
-it reads the exact bytes back as the viewer reads them, with the bounded YAML
-profile of the [reader limits](#reader-limits), and `verify` reads the saved file
-with the same profile. A result within the limits above can still give a file
-that the profile refuses, such as a file with more than 250,000 lines. Stage 6
-refuses it too, for example with "The viewer could not open the fixed discovery
-result. Fixed discovery result exceeds the YAML structure limit." Start a new
-run with a smaller discovery result.
-
-## Check, publish and verify
-
-Apply the [review before publication](start-here.md#review-before-publication)
-guidance to the complete proposed packet before `finish`. Check the meaning of
-the source claims and current prose as well as the record structure. Include
-mapping/resource limits, the overview and all current counts. The publisher
-writes the [run summary](#run-summary) itself. Helper checks cannot detect an
-obsolete explanatory sentence.
-Keep full prompts and responses when correcting a packet before publication.
-
-Set `CHOOM_REVIEW` to the canonical absolute review-folder path. Keep the current
-stage's environment from its cookbook. For stage 4:
-
-```sh
-node "$CHOOM_TOOLS/packages/producer/src/cli.ts" stage-4-5-publish check 4 "$CHOOM_REVIEW"
-node "$CHOOM_TOOLS/packages/producer/src/cli.ts" stage-4-5-publish finish 4 "$CHOOM_REVIEW"
-node "$CHOOM_TOOLS/packages/producer/src/cli.ts" stage-4-5-publish verify 4
-```
-
-For stage 5, replace each `4` with `5`. Run commands one at a time and stop on
-failure. `check` is read-only. Correct the separate candidate packet and repeat
-`check` until it passes; do not change saved evidence to force a pass.
-
-`finish` checks collected receipts, source digests, the review packet, references,
-source ranges, ownership and graph traversals. Each numbered request (an excerpt,
-in Stage 4 also a references request, and in Stage 5 also a parts request) needs its receipt: a completed request
-keeps the digests of its outputs, and a failed request has no output. `finish`
-copies the packet into the attempt, registers attempt files by digest, replaces
-the working baseline and discovery, and writes the run manifest last. It marks
-`componentRecovery` or `remainingCode` complete. It also writes the
-[run summary](#run-summary) for the new records. The summary names the entry
-analysis and code mapping of the attempt. It counts the questions and gaps of
-the discovery proposal. `finish` does not accept intent or verify semantic
-quality. `verify` makes the same summary again and refuses a `run.yaml` with
-another summary.
-
-`finish` registers every attempt file. So each attempt file must be a file that a
-producer action saved:
-
-- a phase receipt or its start record
-- an output or a log that a receipt records
-- the command log `commands.md`
-- a file of the review packet
-- the publication receipt `publication.json`
-
-`check`, `finish` and `verify` refuse any other file and name it, for example
-`Unexpected attempt file that no producer action saved: notes.md. Do not write
-into the attempt; use a fresh attempt.` Keep notes and other files outside the
-attempt. Stage 2 `finish` and the Stage 3 finalizer use the same rule. `verify`
-checks the completed publication without writing files.
-
-Only one publisher may operate on a run at a time. Keep failed attempts and
-receipts. If `finish` fails after saving files, inspect the reported state and use
-a fresh attempt after correcting the cause; it is not a resumable transaction.
-Do not rerun a successful `finish` or change its evidence. A leftover publication
-lock or temporary file needs inspection before proceeding.
-After publication, use [correction guidance](start-here.md#record-a-correction)
-for a minor explanatory error. Do not change selected records, reopen completed
-Stage 5, or generate an in-place finalizer. Stage 5 can still refine the Stage 4
-proposal through its normal publication. A material ownership, interface, root
-or policy correction needs a new run when the next unpublished stage cannot
-handle it. If that run uses a saved snapshot as its source, preserve the original
-capture exclusions and limits in the new scope record.
+The save pass writes the fixed discovery result as YAML without aliases. Before
+it saves a file, it reads the exact bytes back with the bounded YAML profile of
+the [reader limits](#reader-limits), as the viewer reads them. `save verify`
+reads the saved file with the same profile. A result within the limits above can
+still give a file that the profile refuses, such as a file with more than 250,000
+lines. The save pass refuses such a result too.
 
 ## Settings record
 
 Stage 1 `settings` saves the settings record as `evidence/settings.json`, and
-Stage 1 `finish` registers the selected record as `settings-001`. Stage 3
-`exports` and Stage 4 start read its compiler configurations and its parsing
+Stage 1 `finish` registers the selected record as `settings-001`. The interface
+pass and the call graph pass read its compiler configurations and its parsing
 profile. The record is `formatVersion: 2`.
 
 | Field | Meaning |
@@ -1495,21 +777,18 @@ gaps:
 ```
 
 `finish` refuses a review question or gap with one of these IDs, and Stage 1
-`verify` checks that the saved Stage 1 discovery has these gaps. Later stages keep
-them, and the shared record checks of Stages 4 to 6 check that a gap cites each
-gap of the record (see
-[Tool results of the selected history](#tool-results-of-the-selected-history)).
+`verify` checks that the saved Stage 1 discovery has these gaps. The later passes
+keep them, and the save pass copies them into the fixed discovery result.
 
-Stage 4 start puts the source that no parsed compiler selection covers in one
-group. When the record names the profile, the group is named after the profile,
-uses its target, module, moduleResolution and jsx options, and has
-`compilerSettingsRef: settings-001#/parsingProfile`. Otherwise the group is the
-configuration-free fallback with no options. Stage 4 start refuses a record that
-names an unknown profile. Stage 3 `exports` chooses the settings of one source
-file with the same rule: the first parsed compiler selection that selects the
-file, else the profile, else no settings. See the
-[Stage 3 cookbook](step-3-cookbook.md#list-the-exports-of-a-source-file).
-Stage 4 `stage-4-inspect references` uses the same rule for the group of its file.
+The interface pass and the call graph pass choose the compiler settings of each
+source file with one rule (`compiler-settings.ts`). A file gets the first fully
+parsed configuration that selects it, else the named profile, else no settings.
+The source that no parsed configuration selects is one group. When the record
+names the profile, that group is named after the profile, uses its options, and
+has the reference `settings-001#/parsingProfile`. Otherwise it is the
+configuration-free fallback with no options. A record that names an unknown
+profile is refused. The [call graph](pass-records.md#call-graph) record gives the
+groups.
 
 ## Git identity record
 
@@ -1630,195 +909,86 @@ Stage 1 `finish` adds this gap to the discovery gaps after the review gaps and
 the settings gaps, with the ID `s1-git-identity-gap-001` and the evidence
 `git-identity-001#/gaps/0`. `finish` refuses a review question or gap with this
 ID, and a Git identity record that is not valid. Stage 1 `verify` checks that
-the saved Stage 1 discovery has the gap. The shared record checks of Stages 4 to
-6 check that a gap cites it (see
-[Tool results of the selected history](#tool-results-of-the-selected-history)).
-
-## Knip receipts and required gaps
-
-Stage 2 `prepare` saves `preflight.json`, and Stage 2 `run` saves `knip-runs.json`
-(the Knip receipts) and then `required-gaps.json` in the attempt folder. Stage 2
-`finish` registers them as `<attempt>-preflight`, `<attempt>-knip-runs` and
-`<attempt>-required-gaps`. The
-[Stage 2 cookbook](step-2-cookbook.md#4-run-knip-against-the-saved-snapshot)
-describes the runs. These fields give the outcomes:
-
-| Record and field | Meaning |
-| --- | --- |
-| `preflight.json` `status`, `reasons` | `eligible`, or `unsupported` when the fixed Knip profile cannot run on the snapshot, with the reasons. |
-| `knip-runs.json` `preflightRef` | The preflight record, `<attempt>-preflight`. |
-| `knip-runs.json` `runs` | One run for each mode: index 0 is `normal` and index 1 is `production`. |
-| Run `status` | `completed` when Knip ran and gave a valid JSON report; `failed` when Knip ran but the run reached its time limit (`timedOut`), stopped on a signal (`signal`), exited with a code other than 0 or 1 (`exitCode`), had a command error (`errors`) or gave a report that is not valid (`report.error`); `skipped` when Knip did not run. |
-| Run `reasons` | Only for `skipped`: why Knip did not run, such as an unsupported preflight, no approved tool image, or a production analysis that the plan did not select. |
-
-### Required gaps
-
-An `unsupported` preflight and each run that is `skipped` or `failed` need a gap
-that cites them. `required-gaps.json` holds these gaps, in the form of the
-[contract](../../../cookbook/interfaces/producer-run-records.tsp):
-
-```json
-{
-  "formatVersion": 1,
-  "gaps": [
-    { "id": "s2-001-knip-gap-001", "kind": "tool-outcome", "subjectRefs": ["snapshot-001"],
-      "reason": "Knip preflight marked the profile unsupported. Workspace lacks a captured manifest: package.json.",
-      "evidenceRefs": ["s2-001-preflight"] },
-    { "id": "s2-001-knip-gap-002", "kind": "tool-outcome", "subjectRefs": ["snapshot-001"],
-      "reason": "The normal Knip run was skipped. Workspace lacks a captured manifest: package.json. No approved available tool image: ...",
-      "evidenceRefs": ["s2-001-knip-runs#/runs/0"] }
-  ]
-}
-```
-
-| Field of a gap | Value |
-| --- | --- |
-| `id` | `<attempt>-knip-gap-` and the position of the gap from 1 in three digits. The gap of the preflight comes first, then the gaps of the runs in the order of `runs`. |
-| `kind` | `tool-outcome`. |
-| `subjectRefs` | The snapshot ID. |
-| `reason` | The outcome and each reason of its record. For a `failed` run, the reasons are its time limit, signal, exit code, errors and report error. A reason stays within the 16 KiB limit of the discovery contract. When the reasons do not fit, the reason gives the number of reasons that it leaves out; the cited record keeps them. |
-| `evidenceRefs` | The preflight record, `<attempt>-preflight`, or the run in the receipts, `<attempt>-knip-runs#/runs/N`. |
-
-The record has no gap when the preflight is `eligible` and both runs are
-`completed`. The entry analysis copies each required gap into its `gaps` exactly,
-in any place of the list. Stage 2 `finish` gives the gaps again from the saved
-preflight and receipts, and refuses:
-
-- a `required-gaps.json` that differs from them;
-- an entry analysis that leaves out or changes a required gap.
-
-No ID form is reserved for the required gaps. Another question or gap can have
-an ID such as `<attempt>-knip-gap-004` when no required gap has it. A gap with
-the ID of a required gap must be that gap, else the copy check refuses it. The
-IDs of the questions and gaps stay unique (see [Discovery](#discovery)).
-
-Later stages keep these gaps unchanged, as they keep every question and gap. The
-shared record checks of Stages 4 to 6 check again that a gap cites the preflight
-when it is `unsupported`, and each run that is `skipped` or `failed`. See
-[Tool results of the selected history](#tool-results-of-the-selected-history).
-
-## Stage 3 required gaps
-
-Stage 3 `collect` saves `required-gaps.json`, and each Stage 3 `exports` request
-saves `exports-NNN.required-gaps.json` after its record. The receipt of the
-action names the file with its SHA-256. The Stage 3 finalizer registers it as
-`<attempt>-file@required-gaps.json` or `<attempt>-file@exports-NNN.required-gaps.json`.
-Each file has the form of the [Knip required gaps](#required-gaps), the
-`RequiredGaps` model of the [contract](../../../cookbook/interfaces/producer-run-records.tsp).
-The [Stage 3 cookbook](step-3-cookbook.md#2-collect-focused-evidence) describes
-the tool records.
-
-| Tool record | Required gaps |
-| --- | --- |
-| `symbol-mentions.json` | One gap when the `status` is `partial`, `unavailable` or `skipped`, and none when it is `completed`. The ID is `<attempt>-symbol-mentions-gap-001`, the `kind` is `tool-outcome`, the subject is the snapshot ID and the evidence is the record, `<attempt>-file@symbol-mentions.json`. The `reason` gives the status and each Knip run of the selected Knip receipts that did not complete. |
-| `exports-NNN.json` | One gap for each gap of the record, which is a compiler input that the snapshot does not hold. The ID is `<attempt>-exports-NNN-gap-MMM`, with the position of the gap from 1 in three digits. The `kind`, `subjectRefs` and `reason` are those of the record, and the evidence is the place of the gap in the record, `<attempt>-file@exports-NNN.json#/gaps/M`, with M one less than MMM. A record without gaps gives a file without gaps. |
-
-Collect saves this record after a Stage 2 attempt that skipped both Knip runs:
-
-```json
-{
-  "formatVersion": 1,
-  "gaps": [
-    { "id": "s3-001-symbol-mentions-gap-001", "kind": "tool-outcome", "subjectRefs": ["snapshot-001"],
-      "reason": "The symbol mentions are skipped: Knip did not run, so they cover no reported export or type. The normal Knip run of s2-001-knip-runs was skipped. The production Knip run of s2-001-knip-runs was skipped.",
-      "evidenceRefs": ["s3-001-file@symbol-mentions.json"] }
-  ]
-}
-```
-
-The subject of a required gap of an exports record is the snapshot file that
-names the missing input, such as `src/invoice.ts`. Its reason names the missing
-file, such as `src/env.d.ts`. The subject rule is the same as for every other
-question and gap (see [IDs and evidence](#ids-and-evidence)).
-
-The review prompt of `collect` lists the gaps of `required-gaps.json`. The
-message of each exports request names its required-gaps file, and the operator
-gives that file to the LLM with the record. The entry analysis copies each
-required gap into its `gaps` exactly, in any place of the list. The Stage 3
-finalizer gives the gaps again from the saved symbol mentions and exports
-records, also with `verify`. It refuses:
-
-- a required-gaps file that differs from them;
-- an entry analysis that leaves out or changes a required gap, such as with
-  `The entry analysis leaves out the required gap s3-001-exports-001-gap-001.
-  Copy each gap of s3-001-file@exports-001.required-gaps.json exactly.`
-
-No ID form is reserved, as for the [Knip required gaps](#required-gaps).
-
-Later stages keep these gaps unchanged, as they keep every question and gap. When
-the attempt is in the selected history, the shared record checks of Stages 4 to 6
-check again that a gap cites each of these outcomes. See
-[Tool results of the selected history](#tool-results-of-the-selected-history).
+the saved Stage 1 discovery has the gap. The save pass copies it into the fixed
+discovery result.
 
 ## Run manifest
 
-`run.yaml` is the run manifest. Stage 1 `finish` writes it. Each later publisher
-writes it again, last, as the marker of its publication. These publishers are
-Stage 2 `finish`, the Stage 3 finalizer, the Stage 4/5 publisher and Stage 6
-`finish`. Before its checkpoints, Stage 2 `start` can also write it again to
-correct the paths of the registry; it keeps the other fields. Only the producer
-reads the manifest, so it keeps `formatVersion: 1`. The `RunManifest` model of
-the [TypeSpec contract](../../../cookbook/interfaces/producer-run-records.tsp)
-gives its fields:
+`run.yaml` is the run manifest. Stage 1 `finish` writes it. The `finish` action
+of each pass writes it again, last, as the marker of its publication. Only the
+producer reads the manifest, so it keeps `formatVersion: 1`. The `RunManifest`
+model of the [TypeSpec contract](../../../cookbook/interfaces/producer-run-records.tsp)
+gives its fields.
+
+A run without the field `workflow` is a run of the six stages, which ticket R1
+of CR-006 retired. Such a run keeps its fields, and no command continues it. The
+viewer still opens the fixed baseline and the fixed discovery result of a
+completed run of the six stages. `baseline decide`, `baseline next` and the
+duplication assessment still read its run manifest and its registered records.
+The table gives each field of a pass run and of a completed run of the six stages:
 
 | Field | Value |
 | --- | --- |
 | `formatVersion` | `1`. |
 | `id` | The run ID that Stage 1 `start` got in `CHOOM_RUN_ID`. |
 | `mode` | `A`. |
-| `status` | `in-progress`, and `completed` after Stage 6 `finish`. |
+| `workflow` | `passes` in a pass run. Stage 1 `start` selects it when `CHOOM_WORKFLOW` is unset or `passes`, and `finish` writes it. `start` refuses the value `stages` ([Stage 1 cookbook](step-1-cookbook.md#1-prepare-the-run)). A run of the six stages has no field, and each pass command refuses such a run ([CR-006](../../change-requests/CR-006-component-passes-and-leak-findings.md#w-workflow-switch-and-fixed-files)). |
+| `status` | `in-progress`, and `completed` after `save finish`. In a run of the six stages, Stage 6 `finish` set `completed`. |
 | `projectKey`, `referenceBaseline` | The project key and the frozen reference baseline of Stage 1 `start` ([project key](#stage-1-role-evidence-and-project-key)). |
-| `progress` | The progress of each stage, by key: `inventory` (Stage 1), `entryAnalysis` (Stage 2), `inspectionPriorities` (Stage 3), `componentRecovery` (Stage 4), `remainingCode` (Stage 5) and `baselineRecovery` (Stage 6). A stage that completed has `complete`. Stage 1 also writes `baselineRecovery: pending`, and Stage 2 writes `inspectionPriorities: pending`. A stage without a key has not completed. This is the one place for the state of each stage: the summary has no field for it. |
+| `progress` | The state of each part of the run, by key. A part that completed has `complete`, and a part without a key has not completed. Stage 1 writes `inventory: complete` and `baselineRecovery: pending`. The `finish` action of each pass adds its key: `components`, `interfaces`, `callGraph` and `comparison`. `save finish` sets `baselineRecovery: complete`. A run of the six stages has the keys of its stages in place of the keys of the passes: `entryAnalysis` (Stage 2), `inspectionPriorities` (Stage 3, also `pending`), `componentRecovery` (Stage 4) and `remainingCode` (Stage 5). Its Stage 6 set `baselineRecovery: complete`. This is the one place for the state of each part: the summary has no field for it. |
 | `snapshot` | The snapshot ID, the folder `snapshot`, the ID of the inventory, the file of the capture exclusions, and the method, the limit, the source folder and the time of the capture. |
 | `coverage` | The [run summary](#run-summary). |
 | `artifacts` | Each registered record of the run, by artifact ID, with its path in the run folder and the SHA-256 of its bytes. A working draft is never registered. |
-| `baselineRef`, `discoveryRef`, `completedAt` | Stage 6 `finish` adds the ID of the fixed baseline, the ID of the fixed discovery result and the completion time of its receipt. |
+| `passes` | Only in a pass run. The published passes, by pass, each with its attempt and the artifact ID of its record. The `finish` action of a pass adds its entry and its key in `progress`, such as `components: complete` ([pass records](pass-records.md#the-run-manifest-of-a-pass-run)). |
+| `baselineRef`, `discoveryRef`, `completedAt` | `save finish` adds the ID of the fixed baseline, the ID of the fixed discovery result and the completion time, and it sets `status: completed` and `baselineRecovery: complete` ([pass records](pass-records.md#publish-the-fixed-files)). In a run of the six stages, Stage 6 `finish` added them, with the completion time of its receipt. |
+| `findingsRef` | Only in a pass run. `save finish` adds the ID of the fixed findings record. |
+| `reportRef` | Only in a pass run. `save finish` adds the ID of the report, which a tool makes from the three fixed records. |
 
 ### Run summary
 
-`coverage` is the summary of the run. Each publisher makes a new summary from the
-records that it selects. It writes this summary in place of the summary of the
-earlier stage. Thus the summary describes the published drafts. It keeps no claim
-that a later stage made obsolete, such as an old count. The summary does not give
-the state of a stage: `progress` has the state of each stage, and no other field
-repeats it. A failed publication does not replace `run.yaml`, so the summary of
-the earlier stage stays. After Stage 4 the summary can be:
+`coverage` is the summary of the run. It has three texts. Stage 1 `finish`
+writes the summary of Stage 1, and `save finish` writes the summary of the
+complete pass run in its place
+([publish the fixed files](pass-records.md#publish-the-fixed-files)). The other
+passes do not change it. Thus the summary keeps no claim that a later part made
+obsolete, such as an old count. The summary does not give the state of a part:
+`progress` has the state of each part, and no other field repeats it. A failed
+publication does not replace `run.yaml`, so the earlier summary stays. After
+Stage 1 the summary can be:
 
 ```yaml
 coverage:
   inventoried: 120 regular files in the selected capture scope.
-  inspected: s4-001-entry-analysis#/reviewedFiles lists the source ranges that
-    the selected review read. Earlier reviews keep their own ranges.
-    s4-001-file@code-mapping.json maps each code unit to its owner and says
-    whether a review read it. Tool reads are not LLM inspection.
-  recorded: s4-001-file@discovery.proposed.yaml records 3 questions and 12 gaps,
-    with history and linked notes.
+  inspected: review-001#/reviewedFiles lists the source ranges that the selected
+    review read. Earlier reviews keep their own ranges. Tool reads are not LLM
+    inspection.
+  recorded: discovery-001 records 3 questions and 12 gaps, with history and
+    linked notes.
 ```
 
 | Field | Text |
 | --- | --- |
-| `inventoried` | The number of regular files that the selected inventory lists. |
-| `inspected` | The selected record with the reviewed source ranges: `review-001` at Stage 1, then the selected entry analysis. From Stage 4 it also names the selected code mapping. |
-| `recorded` | The record counts of the questions and gaps of the discovery. |
+| `inventoried` | The number of regular files that the selected inventory lists. `save finish` keeps the text of Stage 1. |
+| `inspected` | After Stage 1, `review-001`, the record with the reviewed source ranges. After `save finish`, the file notes of the component model and the read records of the passes. In a run of the six stages, the selected entry analysis, and from Stage 4 also the selected code mapping. |
+| `recorded` | The record counts of the questions and gaps of the discovery. After `save finish`, also the record counts of the fixed findings record. |
 
 The record that `recorded` names holds the questions and gaps of the discovery:
 
-- Stage 1: `discovery-001`.
-- Stages 2 and 3: the selected entry analysis.
-- Stages 4 and 5: the discovery proposal of the attempt.
-- Stage 6: the fixed discovery result.
+- After Stage 1: `discovery-001`.
+- After `save finish`: the fixed discovery result.
+- In a run of the six stages: the selected entry analysis after Stages 2 and 3,
+  the discovery proposal of the attempt after Stages 4 and 5, and the fixed
+  discovery result after Stage 6.
 
 The question and gap lists keep their history. A later question or gap that
 answers or narrows an earlier one is a linked note that names its ID
 ([discovery](#discovery)). Choom does not decide which question or gap is
 answered, so the summary gives record counts and no status. No summary text calls
-a count unresolved, and none names a stage as pending.
+a count unresolved, and none names a part as pending.
 
-In `verify`, the Stage 3 finalizer, the Stage 4/5 publisher and Stage 6 make the
-manifest again from the saved records. Stage 6 also uses the completion time of
-its receipt. They refuse a `run.yaml` that differs from this manifest, also when
-only the summary differs, such as with `Working draft changed: run.yaml`. Do not
-edit the summary.
+`save verify` makes the summary again from the saved records and refuses a
+`run.yaml` with another summary, such as with `run.yaml does not have the summary
+of the complete run in coverage.recorded.` Do not edit the summary.
 
 ## Producer code record
 
@@ -1852,32 +1022,31 @@ of the paths. A symbolic link or another entry that is not a regular file or
 folder stops the digest, and so does a file name with a control character.
 Documents, `package.json` files and installed packages are not part of the digest.
 
-Every stage action after Stage 1 `start` reads the record and computes the digest
-of the tool checkout before it reads or writes the run. It refuses the action and
-writes nothing when:
+Each Stage 1 action after `start` and each pass action reads the record and
+computes the digest of the tool checkout before it reads or writes the run. It
+refuses the action and writes nothing when:
 
 - The run has no record: it started before the record existed. Start a new run.
 - The record is not valid. Start a new run.
 - The digest is different. The message names the recorded commit and digest.
   Continue with that producer version, or start a new run.
 
-The programs that a stage action starts after its check, such as the Stage 2
-modules, `inventory-view.py`, `check-knip-image.mjs` and `stage-4-graph.ts`, do
-not check again. The duplication assessment, the input consolidation command and
-the recovery capture do not use the record.
+The programs that an action starts after its check, such as the settings
+collector of Stage 1 `settings` and ripgrep, do not check again. The baseline
+commands, the duplication assessment and the recovery capture do not use the
+record.
 
 A file in the run folder is not trusted code. Stage 1 saves `inventory.mjs` only
-as a record of the code that lists the snapshot. Stage 2 `start` and `finish` do
-not run it: they make the inventory of the saved snapshot with the checkout code
-and compare it byte for byte with the registered inventory. The recovery capture
+as a record of the code that lists the snapshot. No action runs it. The recovery capture
 runs the Stage 1 settings collector in the tool checkout, as Stage 1 `settings`
 does, and saves no copy of it in the new run. Its settings command record names
 the collector and its SHA-256.
 
 ## Decision record
 
-Stage 6 publishes a baseline whose statements are all `proposed`. After Stage 6,
-a person can accept or correct statements. The person writes a decision file in
+The save pass publishes a baseline whose statements are all `proposed`, as
+Stage 6 did in a run of the six stages. After the run, a person can accept or
+correct statements. The person writes a decision file in
 YAML, and `baseline decide` checks it and saves it in the run folder as a
 decision record. The record does not change the baseline. `baseline next` makes
 the [next baseline version](#next-baseline-version) from a saved record. The
@@ -1921,7 +1090,7 @@ in JSON form is read the same way. A refusal of the profile starts with
 | `formatVersion` | `1`. |
 | `id` | The ID of the record: lowercase letters, digits and hyphens, at most 128 characters. The record is saved as `decisions/<id>.yaml`. |
 | `baselineRef` | The ID of the published baseline. |
-| `baselineDigest` | The SHA-256 of the published baseline file, as 64 lowercase hexadecimal characters. It is the `sha256` of the baseline in the `run.yaml` registry, which Stage 6 computes from the saved bytes. The viewer computes the same digest of the file that it opens. |
+| `baselineDigest` | The SHA-256 of the published baseline file, as 64 lowercase hexadecimal characters. It is the `sha256` of the baseline in the `run.yaml` registry, which `save finish` computes from the saved bytes. The viewer computes the same digest of the file that it opens. |
 | `decider` | `name` of the person who decided, and `kind: human`. |
 | `decidedAt` | When the person decided: an RFC 3339 time in UTC, such as `2026-11-15T10:30:00Z`. |
 | `entries` | At least one decision. `{action: accept, itemId, field}` accepts a statement with its current value. `{action: correct, itemId, field, oldValue, newValue}` replaces the value; `oldValue` is the current value. Values are data that JSON can hold. There is no reject action: a statement without a decision stays proposed. |
@@ -1933,7 +1102,7 @@ An entry names one statement: an item field with `value`, `status` and
 | Item | Fields |
 | --- | --- |
 | Component | `purpose`, `membership`, `groupingReason`, and `parent` when the component has one. |
-| Interface | `owner`, `publicAccess`, `allowedConsumers`, `promises`; in versions 2 to 5 also `documentation.summary`, and for each documentation entry `documentation.entries.<entry-id>.kind`, `.description`, `.signature` and `.interaction` when present, and `.examples.<example-id>.content`. |
+| Interface | `owner`, `publicAccess`, `allowedConsumers`, `promises`; in versions 2 to 6 also `documentation.summary`, and for each documentation entry `documentation.entries.<entry-id>.kind`, `.description`, `.signature` and `.interaction` when present, and `.examples.<example-id>.content`. |
 | Resource | `identity`, `owner`, `accessRules`. |
 | Rule | `subject`, `expected`, `check`. |
 
@@ -1985,12 +1154,12 @@ disk, it removes the temporary file and refuses with
 record stays and you can record the decisions again. Only a hard stop of the
 process, such as a power loss, can leave a `.next-` file; remove it. The
 baseline, the discovery result, `run.yaml` and every other file of the run stay
-unchanged, so `run.yaml` does not register the record. The command prints JSON,
-as the stage helpers do: the record path and its SHA-256, the baseline, the
+unchanged, so `run.yaml` does not register the record. The command prints JSON:
+the record path and its SHA-256, the baseline, the
 decider, the time, each decided statement, and the call records and models that
 the decider check compared. Keep the SHA-256 with the run notes. The command is
-not a stage action: it does not check the producer code record, because a
-person can decide after the run with a later producer.
+not an action of Stage 1 or of a pass: it does not check the producer code record,
+because a person can decide after the run with a later producer.
 
 A later command, such as `baseline next`, reads a saved record with
 `readDecisionRecord(run, id)` in
@@ -2001,12 +1170,15 @@ its SHA-256 and its value, for `validateDecisions`.
 The decider check is a process rule, not proof (decision D10). The command
 compares `decider.name` with the `model` value of each LLM call record of the
 run: each file that `run.yaml` registers under `evidence/` whose name ends with
-`-call.yaml`. These are `evidence/llm-call.yaml` of Stage 1, and
-`llm/plan-call.yaml` and `llm/analysis-call.yaml` in the attempt folders of
-Stages 2 to 6. It compares the names after it removes white space at their
+`-call.yaml`. In a pass run, these are `evidence/llm-call.yaml` of Stage 1 and
+the `llm-call.yaml` of the component pass, the interface pass and the
+comparison. In a completed run of the six stages, they are
+`evidence/llm-call.yaml` of Stage 1, and `llm/plan-call.yaml` and
+`llm/analysis-call.yaml` in the attempt folders of Stages 2 to 6. It compares the
+names after it removes white space at their
 start and end and changes all letters to lower case, and refuses a match. It
 also refuses a run that registers no call record, because the check cannot run;
-every completed run has the call records of its stages. A model value
+every completed run has the call records of its LLM reviews. A model value
 `unknown` is compared too, but it names no model. Files that `run.yaml` does not
 register, such as a failed attempt, are not compared. Code cannot prove that a
 person made the decisions: any writer can give a person's name. The check stops
@@ -2062,7 +1234,7 @@ it with the shared baseline rules and the producer profile of a next version:
 - no item has the ID of the version, because the baseline ID is reserved;
 - the version is within the [viewer limits](#reader-limits).
 
-A first version, which Stages 4 to 6 check, has no decision record: its
+A first version, which the save pass writes, has no decision record: its
 `parentId` is null, and every statement is `proposed`.
 
 The command saves one new folder with two files, once, all or nothing:
@@ -2109,8 +1281,8 @@ published baseline as their parent.
 The command prints JSON: the version path and SHA-256, the links of the parent
 and of the decision record, the path and SHA-256 of the version record, each
 decided statement, and the call records and models that the decider check
-compared. As for `baseline decide`, the command is not a stage action: it does
-not check the producer code record.
+compared. As for `baseline decide`, the command is not an action of Stage 1 or of
+a pass: it does not check the producer code record.
 
 
 ## Scoped unit inventories

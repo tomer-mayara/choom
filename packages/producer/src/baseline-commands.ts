@@ -2,8 +2,8 @@ import { recordDecisions } from './baseline-decide.ts';
 import { makeNextVersion } from './baseline-next.ts';
 
 // The baseline command of the producer. Its decide action records the human
-// decisions of a decision file for the published baseline of a run that Stage 6
-// completed. Its next action makes the next baseline version from a saved
+// decisions of a decision file for the published baseline of a completed run
+// (completed-run.ts). Its next action makes the next baseline version from a saved
 // decision record. Each action prints its record as JSON. A refusal prints its
 // reason and ends with exit code 1.
 const usage = 'Use baseline decide --run RUN_FOLDER DECISION_FILE, or baseline next --run RUN_FOLDER --decisions DECISION_ID.';

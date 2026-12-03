@@ -133,7 +133,11 @@ Tools collect source relationships. The LLM uses those facts, documents, and
 representative behavior paths to describe intended components, interfaces, and
 state ownership. Record conflicts between code and documents. Folders, exports,
 and existing dependencies do not by themselves define intended boundaries or
-allowed access. Leave boundary improvements and smell findings to Step 2.
+allowed access. The pass workflow of Appendix A also marks split candidates
+and finds leaks against the proposed interfaces. These are a first part of
+Steps 2 and 3
+([CR-006](../change-requests/CR-006-component-passes-and-leak-findings.md#owner-decisions-2026-11-22),
+decision O2).
 
 Use an existing baseline and identify code it does not cover. Add provisional
 items for that code without weakening accepted rules. If no baseline exists,
@@ -481,8 +485,8 @@ The run manifest and the records that it registers are the run record; the
 manifest does not repeat their facts. The baseline ID is in the Stage 1 inputs,
 tool versions are in the tool records, model details are in the LLM call
 records, and times are in the stage receipts and command logs. The registry
-checks each record by its digest. The baseline gets a digest when Stage 6 saves
-the fixed version; before that, it is a draft that changes.
+checks each record by its digest. The baseline gets a digest when the save pass
+saves the fixed version; before that, it is a draft that changes.
 
 Each tool-call record includes its inputs, operation/version, query scope, limits,
 result, and output digests. State what was examined, excluded, unsupported,
@@ -514,9 +518,9 @@ repeating a model request is a new analysis, not an exact replay.
 The manual Appendix A profile permits separate, dated run notes for a minor
 explanatory correction. They identify the original record and digest, the exact
 field, corrected explanation and evidence. They do not replace selected facts or
-change validator results. See [record a correction](app-a/start-here.md#record-a-correction)
-for the supported route; completed Stage 5 records and fixed results cannot be
-reopened by the current helpers.
+change validator results. See [handle a refusal](app-a/start-here.md#handle-a-refusal-or-a-stopped-action)
+for the supported route; published passes and fixed results cannot be reopened
+by the current helpers.
 
 ## Three analysis modes
 
@@ -615,17 +619,18 @@ These sources inform the design. They do not validate Choom or prove detector co
 ## Appendix A: No baseline for a Node and TypeScript repository
 
 This process covers Node applications, workers, command-line tools, and libraries
-written in TypeScript or JavaScript. Inventory all files cheaply, then use an
-early Knip pass to guide deeper inspection. Keep this within Step 1.
+written in TypeScript or JavaScript. It is the pass workflow of
+[CR-006](../change-requests/CR-006-component-passes-and-leak-findings.md). LLM
+workers find the components and their public interfaces from the code, without
+a call graph. Then a tool makes a call graph and compares it with the frozen
+model. Begin with [Appendix A: start here](app-a/start-here.md).
 
-For the end-to-end manual workflow, begin with
-[Appendix A: start here](app-a/start-here.md). It explains setup, the six stage
-handoffs, LLM reviews, validation, and the final saved result.
-Check output access, installed tool versions and Docker access in the executor's
-actual environment before consuming an attempt. The manual profile can retain a
-skipped Knip result, but requires completed dependency graph evidence. Each
-publication also needs a review of meaning; a passed structural check is not
-that review.
+Ticket R1 of CR-006 retired the earlier workflow of six stages, which used Knip
+and a file dependency graph in a Docker engine. The fixed files of its completed
+runs stay readable.
+
+Each publication also needs a review of meaning; a passed structural check is
+not that review.
 
 ### End result: architecture discovery files
 
@@ -638,11 +643,15 @@ are its likely components, how do they interact, and what remains uncertain?
 | --- | --- | --- |
 | `baselines/<baseline-id>/baseline.yaml` | Architectural intent, interface documentation, and optional source-use assessments (version 3), system entry points (version 4), and symbol membership selectors (version 5) tied to a saved snapshot. | The LLM proposes the model from evidence. Choom validates and saves it. |
 | `runs/<run-id>/discovery.yaml` | What this pass established, inspected, or left unresolved. References the selected baseline and saved facts. | Tools supply facts and coverage. The LLM supplies explanations and questions. Choom assembles and validates the result. |
+| `runs/<run-id>/findings.yaml` | Only in a pass run: the leak groups against the proposed interfaces with the result of their review, the proposals, and the split candidates with their evidence. | The tool compares the call graph with the frozen model. An LLM worker explains each leak group. Choom validates the record against the baseline. |
+| `runs/<run-id>/report.md` | Only in a pass run: a readable view of the three records above, with one section for each component. | The save pass makes it from the three fixed records. |
 
 These files represent the [saved records](#saved-records); they do not introduce
 a second model. The diagram and any readable summary are views of these records.
-They use a separate format from version-1 `.choom.yaml` diagrams. Step 1 produces
-no smell findings, redesign proposal, or health score.
+They use a separate format from version-1 `.choom.yaml` diagrams. A run also
+saves the findings record: split candidates and leaks against the proposed
+interfaces. A split candidate is not a redesign proposal, a leak is not a rule
+violation, and no run gives a health score or a smell finding.
 
 **The reusable baseline.** `baseline.yaml` has a supported `formatVersion`, an
 `id`, a `parentId` (`null` for the first version), and the four collections defined in
@@ -656,9 +665,10 @@ Version 4 retains version 3 and can add `systemEntryPoints`, as defined in
 Version 5 retains version 4 and can add symbol selectors (`symbols: [{ path, symbol }]`)
 to a component's membership, as defined in the
 [record contract](app-a/record-format.md#version-5-symbol-selectors). The viewer
-checks their syntax only. Stage 5 divides each named file into code units on
-the saved snapshot. Older runs can publish version 5 there. New project-keyed
-runs publish version 6.
+checks their syntax only. In a run of the six stages, which ticket R1 of
+CR-006 retired, Stage 5 divided each named file into code units on the saved
+snapshot. Such older runs published version 5 or version 6. A pass run
+publishes version 6.
 The viewer keeps legacy permission arrows for versions 1/2. Versions 3 to 5 use
 only saved application/tooling value uses for arrows, with known consumer and
 provider components. Other references stay readable in details. It never infers a source
@@ -796,20 +806,41 @@ this first pass.
 
 ### Recovery process
 
-Stages 1–5 update one unpublished draft pair. Stage 6 saves one fixed result.
-All stages use the same snapshot. The run manifest tracks progress.
-Drafts can omit fields for pending work; an absent reference is not an empty
-result. Unknown ownership or intent uses `null`. The final files must satisfy
-the output contract.
+The recovery process is the pass workflow.
+
+**The pass workflow.** Stage 1 below is its first pass. Four passes replace
+Stages 2 to 5, and a save pass replaces Stage 6
+([CR-006](../change-requests/CR-006-component-passes-and-leak-findings.md#the-pass-workflow)):
+
+| Pass | Who | Result |
+| --- | --- | --- |
+| 1. Inventory and settings | As Stage 1 below | The snapshot, the inventory, the settings and the file roles |
+| 2. Components | LLM workers read the code, without a call graph | File notes, components with a purpose and a grouping reason, and split candidates |
+| 3. Interfaces | The tool lists the members of each component, and LLM workers classify each member | The interfaces with their public members. Then the tool freezes the records of passes 2 and 3 by digest. |
+| 4. Call graph | The tool, with the TypeScript type checker of the snapshot | The call graph with its coverage |
+| 5. Comparison | The tool compares the call graph with the frozen model, and an LLM worker explains each leak group | The comparison record and the leak review |
+| 6. Save | The tool | The fixed baseline, the fixed discovery result, the fixed findings record and the report |
+
+Nobody edits the model after the freeze. A correction is a proposal in the
+findings record. The pass workflow has no entry candidates, no Knip run, no
+resource access records and no system entry points (decision M8). Thus the fixed
+discovery result has a gap for the entry analysis and a gap for the resource
+access, which the pass workflow does not assess. The
+[guide](app-a/start-here.md) and the five pass cookbooks give the steps, and
+[pass records](app-a/pass-records.md) gives each record.
+
+**Stage 1.** The rest of this section describes Stage 1, the first pass. It
+makes the working drafts, which the save pass replaces with the fixed files.
+All passes use the same snapshot, and the run manifest tracks progress. Unknown
+ownership or intent uses `null`. The final files must satisfy the output
+contract.
 
 Choom supplies these tools and their configuration. Record versions and query scope.
 
 | Tool | Purpose |
 | --- | --- |
 | Node's [filesystem API](https://nodejs.org/api/fs.html) and [ripgrep](https://github.com/BurntSushi/ripgrep/blob/master/GUIDE.md) | Inventory saved files and search their contents. |
-| [ts-morph](https://ts-morph.com/setup/index) and the TypeScript compiler API | Read project settings; query syntax, exports, definitions, and references. |
-| [Knip](https://knip.dev/explanations/entry-files) | Discover entry candidates and report possibly unused code. |
-| [dependency-cruiser](https://github.com/sverweij/dependency-cruiser/blob/main/doc/options-reference.md) | Build the file dependency graph. |
+| [ts-morph](https://ts-morph.com/setup/index) and the TypeScript compiler API | Read project settings; query syntax, exports, definitions, and references; make the call graph. |
 
 **1. Inventory files and project settings.** List saved files, root and nested
 package manifests, workspaces, compiler settings, deployment settings, tests,
@@ -845,192 +876,6 @@ At the end of this stage:
 - **`discovery.yaml`:** Initialize `formatVersion`, `kind`, and `runRef`.
   Add input gaps and questions. The run manifest references the inventory,
   settings, snapshot, and scope. Leave `baselineRef` and pending fact references unset.
-
-**2. Find entry candidates and run Knip.** Knip uses package fields such as
-`main`, `exports`, `bin`, and `types`, filename conventions, scripts, and
-supported framework plugins. Its [script parser](https://knip.dev/features/script-parser)
-reads commands without executing them.
-
-For a manual walkthrough, use the [step 2 cookbook](app-a/step-2-cookbook.md).
-
-Use Choom-owned settings and only approved built-in plugin and parser paths.
-Some [plugins load executable project configuration](https://knip.dev/explanations/plugins);
-ordinary Knip execution has no general static-only guarantee. Exclude those paths
-under the [saved-input rules](#runs-and-saved-evidence). If Knip cannot run within
-these limits, skip it and record the gap.
-
-Run normal analysis and, when production entries can be identified,
-[`--production`](https://knip.dev/features/production-mode).
-Consider workers, commands, migrations, and published APIs, including consumers
-outside the repository. Record settings, reports, diagnostics, and limits.
-The normal report covers more than tests; it cannot establish test-only use.
-
-Knip's [pinned JSON reporter](https://github.com/webpro-nl/knip/blob/knip@6.44.1/packages/knip/src/reporters/json.ts)
-returns issues, not a full entry or reachability inventory. Choom records entry
-candidates it can trace to saved metadata or source. Unknown roles or origins stay
-unknown. Do not infer reached files by subtracting reported-unused files from the
-inventory. Stage 4 computes reachability from Choom's recorded roots and graph;
-it does not claim to reproduce Knip's internal root set.
-
-At the end of this stage:
-
-- **`baseline.yaml`:** Keep the empty model. Entry candidates do not establish
-  intended components.
-- **`discovery.yaml`:** Set `entryAnalysisRef` to Choom's entry candidates,
-  their evidence, and the Knip reports and limits. Add unresolved loading questions
-  and coverage gaps. If Knip was skipped, record why. Finding an entry file does
-  not add an inspected behavior path.
-
-**3. Check gaps and set inspection priorities.** The LLM uses focused source and
-configuration queries to check possible missing entries or loading mechanisms.
-Missing generated files, computed imports, and unsupported commands need attention.
-An unused export does not make its whole file unused.
-See [Knip's issue guidance](https://knip.dev/guides/handling-issues).
-
-For a manual walkthrough, use the [step 3 cookbook](app-a/step-3-cookbook.md).
-
-- Prioritize known entry candidates and behavior paths.
-- When reports exist, investigate reported-unused groups before proposing a
-  suspected-unused classification or a deferral. A skipped report supplies no
-  such groups.
-- Keep excluded or unsupported regions unassessed; do not label them unused.
-
-Read syntax matches in their numbered source context. A regex `.exec()` call,
-data-file URL or callback registration inside a function does not establish a
-process launch, module loader or startup effect. Saved excerpt caps and truncated
-displays need focused follow-up; availability of an excerpt is not evidence it
-was read. Use the Stage 3 cookbook's read-only verifier after publication.
-
-Repeat Knip when its entry or analysis settings change. Further source queries
-do not by themselves require another Knip run. Additional excerpts from indexed
-files use the same saved snapshot. Previously uncaptured source inputs require
-a new snapshot under the run rules.
-
-At the end of this stage:
-
-- **`baseline.yaml`:** Keep it unchanged on the initial pass. Save possible
-  component evidence for stage 4.
-- **`discovery.yaml`:** Update `entryAnalysisRef`, questions, and gaps. Retain
-  earlier tool-call records. A deferral needs a reason and evidence, such as a
-  checked entry search and the precise claim left unresolved. Name a run limit
-  only when it actually applies. Keep planned work out of `inspectedPaths`.
-
-**4. Recover candidate components.** dependency-cruiser builds the graph over
-all supported source in scope, including suspected unused files. Keep internal
-imports and re-exports, type-only and source-only edges, dynamic imports, and
-unresolved or not-followed targets. Use `tsPreCompilationDeps: "specify"` to retain
-source-only distinctions. Distinguish external packages and Node built-ins from
-project source. Use syntax queries for computed loading sites the graph omits,
-and state their coverage.
-
-For the manual graph and source-evidence workflow, use the
-[step 4 cookbook](app-a/step-4-cookbook.md). Its current helpers prepare the
-evidence for component recovery; publication follows review of the complete
-proposed model and fact records.
-
-Record project settings and import conditions. Set `exportsFields: ["exports"]`
-and explicit `conditionNames`; dependency-cruiser 18.7.2 ignores package exports
-by default. Keep incompatible conditions separate and report unsupported resolution.
-Read Node's `type` and `imports` fields as part of the
-[package context](https://nodejs.org/api/packages.html). TypeScript
-[`paths` does not rewrite emitted imports](https://www.typescriptlang.org/docs/handbook/modules/reference.html#paths-does-not-affect-emit).
-A declaration or `dist/` entry needs evidence linking it to source.
-
-Use graph traversal from explicit roots to record file-level reachability.
-Save the roots, graph, dependency kinds, and unresolved edges for each result.
-Compare results only where their scope and settings are comparable. Reaching a
-file does not prove runtime execution; missing roots or edges limit absence claims.
-
-Use ts-morph with a [snapshot-backed filesystem](https://ts-morph.com/setup/file-system)
-for focused source queries. Choom-owned syntax rules locate candidate routes,
-worker handlers, commands, callbacks, and resource-access sites. A file entry
-starts dependency discovery; a behavior entry starts a path such as route →
-invoice creation → storage. References alone do not prove all calls, data flows,
-or mutations.
-
-The LLM traces representative paths through code, callers, tests, and documents.
-It explains the behavior and decisions that bind each candidate's members.
-Record conflicts and unknown contract promises. An API and a worker can share
-one Billing component; runtime roles do not determine source ownership.
-Check that the review includes available component declarations and contracts;
-an automatic excerpt cap can omit all of them. A link shared by several
-components establishes relevance, not one exclusive owner or a complete
-consumer policy.
-
-At the end of this stage:
-
-- **`baseline.yaml`:** Add components with purposes, membership selectors, and
-  grouping reasons. Add supported interfaces, resource owners, and intended rules.
-  Inferred statements have `status: proposed` and evidence references.
-- **`discovery.yaml`:** Set `codeMappingRef`, `dependenciesRef`, and
-  `resourceAccessRef`; preserve unknown owners and unresolved targets.
-  Update `entryAnalysisRef` with behavior entries and Choom's reachability results.
-  Add `overview` and completed `inspectedPaths` with evidence and component IDs.
-  Put intent conflicts in `questions`. `baselineRef` stays unset.
-
-**5. Account for remaining code.** Tools list units without owners, their
-reference sites, and top-level or setup code with possible effects. The LLM
-inspects unexplained regions, assigns supported owners, and records justified
-deferrals. Do not create a utilities component just to eliminate unknowns.
-
-For the manual evidence and review workflow, use the
-[step 5 cookbook](app-a/step-5-cookbook.md). Its collector keeps ownership,
-source inspection coverage, and possible initialization effects separate.
-An assigned owner does not mean that all implementation code was inspected.
-A named asset or fixture can have supported ownership while its contents remain
-uninspected. A mixed test can follow its main workflow owner while exercising
-other components. Keep source ownership separate from runtime state ownership;
-an export destination can belong to the user even when a component owns the
-temporary file used to create it.
-
-At the end of this stage:
-
-- **`baseline.yaml`:** Revise groups, selectors, interfaces, or ownership when
-  evidence changes the recovered intent. Keep IDs for continuing components.
-  Boundary improvements still belong to Step 2.
-- **`discovery.yaml`:** Refresh the mapping so every in-scope unit has one owner
-  or `owner: null` with a reason. Update affected paths, explanations, and fact
-  references. Record how questions were answered and retain their evidence.
-  The manual prototype preserves earlier records and appends linked resolution
-  notes. Keep unanswered questions and deferred regions visible. Suspected unused
-  files remain in the inventory and dependency evidence.
-  Refresh current overview, mapping limits and counts rather than appending a
-  new count after an obsolete one. Check the complete packet before publication.
-
-**6. Validate and save the result.** Choom applies the
-[completion checks](#end-result-architecture-discovery-files).
-The LLM checks that its explanations match cited paths and state the gaps.
-Deterministic checks validate structure, references, mappings, and coverage records.
-Inspect current explanatory prose separately from preserved issue history.
-Stage 6 is save-only: a material correction to the completed Stage 5 model needs
-a new run, not a silent edit while saving. A minor prose defect must be identified
-precisely in readiness and the handoff notes.
-
-For the manual review, validation and publication workflow, use the
-[step 6 cookbook](app-a/step-6-cookbook.md). The helper saves fixed records by
-digest and leaves proposed statements proposed.
-
-At the end of this stage:
-
-- **`baseline.yaml`:** Save the fixed version and record its digest. Saving does
-  not accept proposed statements.
-- **`discovery.yaml`:** Set `baselineRef` and resolve required fact references.
-  Unavailable analysis needs a result record with scope and reason, plus a gap.
-  No pending fields remain. Save the fixed result for Step 2.
-- **`run.yaml`:** Select the fixed records, mark recovery complete, and refresh
-  inspection and unresolved summaries from the validated facts. Keep proposed
-  status, unknown owners and coverage limits explicit.
-
-This completes baseline recovery. Steps 2 and 3 still follow. Partial coverage
-is permitted when its limits are explicit.
-
-Before Stage 4 is published, a change to the entry set or the analysis settings
-returns to the affected earlier stage with a fresh attempt. After Stage 4
-publication, the roots and settings are fixed: a root or settings correction
-needs a new run. That run can capture the saved snapshot if it keeps the
-original exclusions and limits. Stage 5 can still revise model statements and
-refresh the mappings and explanations that depend on them. After saving, use the
-baseline version and assessment rules in [Runs and saved evidence](#runs-and-saved-evidence).
 
 Existing [TypeDoc](https://typedoc.org/documents/Options.Input.html) or
 [API Extractor](https://api-extractor.com/pages/setup/invoking/) reports can supply

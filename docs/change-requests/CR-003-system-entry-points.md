@@ -201,7 +201,7 @@ their attached reports retain their behavior.
 For each ticket, add failing Gherkin scenarios for the user outcomes before
 implementation. Then use focused TDD tests for the new baseline contract and
 viewer behavior.
-Review the [four feature constraints](../new-feature-cookbook.md). The behavior
+Review the four feature constraints. The behavior
 feature and TypeSpec contract will change. Update their `component.yaml`
 links and CI registration. Change an architecture rule or OpenSLO only if this
 work changes that constraint. Human review of changed constraint artifacts is

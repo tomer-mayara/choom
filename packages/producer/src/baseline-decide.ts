@@ -12,7 +12,7 @@ import { pathsOverlap } from './run-layout.mjs';
 import { readBaselineYaml } from './stage-6-records.ts';
 
 // The decide action of the baseline command. It records the human decisions of a
-// YAML decision file for the published baseline of a run that Stage 6 completed.
+// YAML decision file for the published baseline of a completed run (completed-run.ts).
 // It reads the file with the producer's bounded YAML profile, checks it with the
 // shared rules of @choom/baseline-model and checks the decider against the run's
 // LLM call records. It also checks the next version that baseline next makes from
@@ -62,7 +62,7 @@ function readDecisionFile(run: CompletedRun, path: string): { bytes: Buffer; val
 
 // The published baseline after the checks of its registered digest, the bounded
 // YAML profile and the shared baseline rules. Its digest is the SHA-256 of the
-// saved file bytes, which Stage 6 registered in run.yaml.
+// saved file bytes, which run.yaml registers.
 export function publishedBaseline(run: CompletedRun): SavedBaseline {
   const parsed = baselineSchema.safeParse(readBaselineYaml(readRegisteredFile(run, run.baseline, baselineLimit), yaml));
   if (!parsed.success) {

@@ -1,8 +1,26 @@
+import { object, text } from './record-checks.ts';
+
 // The design rule "Do not save hidden reasoning". Each stage that saves an LLM
 // call record checks the saved response and the call record with these two
 // checks before it saves them. The response must hold only the visible answer.
 // The check cannot prove that nothing was left out; it refuses the forms that a
-// copied reasoning block or a pasted raw provider response take.
+// copied reasoning block or a pasted raw provider response take. Stage 1 finish and
+// components finish check the call record and the response with one function
+// (checkLlmReview). Only the response of the Stage 1 review also holds the review.
+
+// The saved files of an LLM review.
+export interface LlmReview {
+  // The bytes of each file of the review folder.
+  files: readonly Buffer[];
+  // The parsed call record, and its file name in the review folder.
+  call: unknown;
+  callFile: string;
+  // The visible response, and its file name in the review folder.
+  response: string;
+  responseFile: string;
+  // The Stage 1 review only: the text of the review YAML, which its response holds.
+  review?: string;
+}
 
 // The names of the tags of a reasoning block. A name matches the start of a tag,
 // so <thinking> and <thinking_summary> count. The short tag of open-weight models,
@@ -102,4 +120,20 @@ export function checkVisibleResponse(response: string, file: string): void {
 export function checkReasoningNotSaved(call: unknown, file: string): void {
   const record = call !== null && typeof call === 'object' && !Array.isArray(call) ? call as Record<string, unknown> : {};
   if (record.hiddenReasoning !== 'not-saved') throw new Error('Record hiddenReasoning: not-saved in ' + file + '.');
+}
+
+// The rules of the response and of the call record of an LLM review, in this order. The
+// call record names the provider, the model and the date as texts, and the settings as
+// a mapping or unknown. No file of the review folder is empty. The response of the
+// Stage 1 review holds the complete review. The call record says that hidden reasoning
+// was not saved, and the response holds no hidden reasoning.
+export function checkLlmReview({ files, call, callFile, response, responseFile, review }: LlmReview): void {
+  if (!object(call) || !['provider', 'model', 'date'].every(key => text(call[key])) ||
+    !(call.settings === 'unknown' || object(call.settings)))
+    throw new Error('Record LLM provider, model, date and settings; use unknown for unavailable metadata.');
+  if (files.some(bytes => bytes.length === 0)) throw new Error('Empty review packet file.');
+  if (review !== undefined && !response.includes(review.trim()))
+    throw new Error('Save the complete final review YAML in the LLM response.');
+  checkReasoningNotSaved(call, callFile);
+  checkVisibleResponse(response, responseFile);
 }

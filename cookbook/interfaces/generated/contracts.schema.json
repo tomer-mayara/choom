@@ -3787,6 +3787,864 @@
             ],
             "additionalProperties": false
         },
+        "Findings": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "Findings.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "kind": {
+                    "type": "string",
+                    "const": "architecture-findings"
+                },
+                "runRef": {
+                    "$ref": "findingsReference.json"
+                },
+                "baselineRef": {
+                    "$ref": "baselineId.json"
+                },
+                "baselineDigest": {
+                    "$ref": "baselineFileDigest.json"
+                },
+                "records": {
+                    "$ref": "FindingsRecords.json"
+                },
+                "coverage": {
+                    "$ref": "FindingsCoverage.json"
+                },
+                "components": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsComponent.json"
+                    },
+                    "maxItems": 500
+                },
+                "splitCandidates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsSplitCandidate.json"
+                    },
+                    "maxItems": 500
+                },
+                "leakGroups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsLeakGroup.json"
+                    },
+                    "maxItems": 5000
+                },
+                "proposals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsProposal.json"
+                    },
+                    "maxItems": 5000
+                },
+                "counts": {
+                    "$ref": "FindingsRoleSelections.json"
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "findingsText.json"
+                    },
+                    "maxItems": 100
+                }
+            },
+            "required": [
+                "formatVersion",
+                "kind",
+                "runRef",
+                "baselineRef",
+                "baselineDigest",
+                "records",
+                "coverage",
+                "components",
+                "splitCandidates",
+                "leakGroups",
+                "proposals",
+                "counts",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "findingsReference": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "findingsReference.json",
+            "type": "string",
+            "maxLength": 4096,
+            "pattern": "\\S"
+        },
+        "FindingsRecords": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsRecords.json",
+            "type": "object",
+            "properties": {
+                "componentModel": {
+                    "$ref": "findingsReference.json"
+                },
+                "interfaceModel": {
+                    "$ref": "findingsReference.json"
+                },
+                "callGraph": {
+                    "$ref": "findingsReference.json"
+                },
+                "comparison": {
+                    "$ref": "findingsReference.json"
+                },
+                "leakReview": {
+                    "$ref": "findingsReference.json"
+                }
+            },
+            "required": [
+                "componentModel",
+                "interfaceModel",
+                "callGraph",
+                "comparison",
+                "leakReview"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsCoverage": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsCoverage.json",
+            "type": "object",
+            "properties": {
+                "callSites": {
+                    "$ref": "FindingsCallSites.json"
+                },
+                "unboundReasons": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsUnboundCount.json"
+                    },
+                    "minItems": 6,
+                    "maxItems": 6
+                },
+                "edges": {
+                    "$ref": "FindingsEdges.json"
+                },
+                "files": {
+                    "$ref": "FindingsFiles.json"
+                },
+                "members": {
+                    "$ref": "FindingsMembers.json"
+                }
+            },
+            "required": [
+                "callSites",
+                "unboundReasons",
+                "edges",
+                "files",
+                "members"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsCallSites": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsCallSites.json",
+            "type": "object",
+            "properties": {
+                "total": {
+                    "$ref": "findingsCount.json"
+                },
+                "unbound": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "total",
+                "unbound"
+            ],
+            "additionalProperties": false
+        },
+        "findingsCount": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "findingsCount.json",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+        },
+        "FindingsUnboundCount": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsUnboundCount.json",
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "$ref": "FindingsUnboundReason.json"
+                },
+                "sites": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "reason",
+                "sites"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsUnboundReason": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsUnboundReason.json",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "computed-member"
+                },
+                {
+                    "type": "string",
+                    "const": "computed-callee"
+                },
+                {
+                    "type": "string",
+                    "const": "untyped-value"
+                },
+                {
+                    "type": "string",
+                    "const": "unresolved-type"
+                },
+                {
+                    "type": "string",
+                    "const": "unknown-member"
+                },
+                {
+                    "type": "string",
+                    "const": "unresolved-import"
+                }
+            ]
+        },
+        "FindingsEdges": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsEdges.json",
+            "type": "object",
+            "properties": {
+                "total": {
+                    "$ref": "findingsCount.json"
+                },
+                "sameOwner": {
+                    "$ref": "findingsCount.json"
+                },
+                "publicUses": {
+                    "$ref": "findingsCount.json"
+                },
+                "leaks": {
+                    "$ref": "findingsCount.json"
+                },
+                "unclassified": {
+                    "$ref": "findingsCount.json"
+                },
+                "unowned": {
+                    "$ref": "findingsCount.json"
+                },
+                "omitted": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "total",
+                "sameOwner",
+                "publicUses",
+                "leaks",
+                "unclassified",
+                "unowned",
+                "omitted"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsFiles": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsFiles.json",
+            "type": "object",
+            "properties": {
+                "total": {
+                    "$ref": "findingsCount.json"
+                },
+                "withoutOwner": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "total",
+                "withoutOwner"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsMembers": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsMembers.json",
+            "type": "object",
+            "properties": {
+                "public": {
+                    "$ref": "findingsCount.json"
+                },
+                "internal": {
+                    "$ref": "findingsCount.json"
+                },
+                "unknown": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "public",
+                "internal",
+                "unknown"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsComponent": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsComponent.json",
+            "type": "object",
+            "properties": {
+                "componentId": {
+                    "$ref": "baselineId.json"
+                },
+                "leaky": {
+                    "type": "boolean"
+                },
+                "leaksIn": {
+                    "$ref": "FindingsRoleCounts.json"
+                },
+                "leaksOut": {
+                    "$ref": "FindingsRoleCounts.json"
+                },
+                "usesIn": {
+                    "$ref": "FindingsRoleCounts.json"
+                },
+                "publicMembers": {
+                    "$ref": "findingsCount.json"
+                },
+                "unusedPublicMembers": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "findingsReference.json"
+                    },
+                    "maxItems": 5000
+                },
+                "callSites": {
+                    "$ref": "FindingsCallSites.json"
+                }
+            },
+            "required": [
+                "componentId",
+                "leaky",
+                "leaksIn",
+                "leaksOut",
+                "usesIn",
+                "publicMembers",
+                "unusedPublicMembers",
+                "callSites"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsRoleCounts": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsRoleCounts.json",
+            "type": "object",
+            "properties": {
+                "production": {
+                    "$ref": "FindingsCount.json"
+                },
+                "test": {
+                    "$ref": "FindingsCount.json"
+                },
+                "other": {
+                    "$ref": "FindingsCount.json"
+                }
+            },
+            "required": [
+                "production",
+                "test",
+                "other"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsCount": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsCount.json",
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "$ref": "findingsCount.json"
+                },
+                "sites": {
+                    "$ref": "findingsCount.json"
+                },
+                "typeSites": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "groups",
+                "sites",
+                "typeSites"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsSplitCandidate": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsSplitCandidate.json",
+            "type": "object",
+            "properties": {
+                "componentId": {
+                    "$ref": "baselineId.json"
+                },
+                "reason": {
+                    "$ref": "findingsText.json"
+                },
+                "parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsSplitPart.json"
+                    },
+                    "minItems": 2,
+                    "maxItems": 100
+                },
+                "restFiles": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "componentId",
+                "reason",
+                "parts",
+                "restFiles"
+            ],
+            "additionalProperties": false
+        },
+        "findingsText": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "findingsText.json",
+            "type": "string",
+            "maxLength": 16384,
+            "pattern": "\\S"
+        },
+        "FindingsSplitPart": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsSplitPart.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "$ref": "findingsText.json"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "findingsReference.json"
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000
+                },
+                "files": {
+                    "$ref": "findingsCount.json"
+                },
+                "internalEdges": {
+                    "$ref": "findingsCount.json"
+                },
+                "toParts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsPartEdges.json"
+                    },
+                    "maxItems": 100
+                },
+                "toRest": {
+                    "$ref": "findingsCount.json"
+                },
+                "fromRest": {
+                    "$ref": "findingsCount.json"
+                },
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsPartUser.json"
+                    },
+                    "maxItems": 500
+                },
+                "otherUses": {
+                    "$ref": "findingsCount.json"
+                },
+                "unownedUses": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "name",
+                "paths",
+                "files",
+                "internalEdges",
+                "toParts",
+                "toRest",
+                "fromRest",
+                "users",
+                "otherUses",
+                "unownedUses"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsPartEdges": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsPartEdges.json",
+            "type": "object",
+            "properties": {
+                "part": {
+                    "$ref": "findingsText.json"
+                },
+                "edges": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "part",
+                "edges"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsPartUser": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsPartUser.json",
+            "type": "object",
+            "properties": {
+                "componentId": {
+                    "$ref": "baselineId.json"
+                },
+                "edges": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "componentId",
+                "edges"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsLeakGroup": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsLeakGroup.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "$ref": "findingsReference.json"
+                },
+                "componentId": {
+                    "$ref": "baselineId.json"
+                },
+                "member": {
+                    "$ref": "findingsReference.json"
+                },
+                "classReason": {
+                    "$ref": "findingsText.json"
+                },
+                "callerComponentId": {
+                    "$ref": "baselineId.json"
+                },
+                "callerRole": {
+                    "$ref": "FindingsRole.json"
+                },
+                "siteCount": {
+                    "$ref": "findingsLine.json"
+                },
+                "typeSites": {
+                    "$ref": "findingsCount.json"
+                },
+                "sites": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "FindingsSite.json"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                },
+                "selection": {
+                    "$ref": "FindingsSelection.json"
+                },
+                "explanation": {
+                    "$ref": "findingsText.json"
+                },
+                "owner": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "caller"
+                        },
+                        {
+                            "type": "string",
+                            "const": "member"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "publicMember": {
+                    "anyOf": [
+                        {
+                            "$ref": "findingsReference.json"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "componentId",
+                "member",
+                "classReason",
+                "callerComponentId",
+                "callerRole",
+                "siteCount",
+                "typeSites",
+                "sites",
+                "selection",
+                "explanation",
+                "owner",
+                "publicMember"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsRole": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsRole.json",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "production"
+                },
+                {
+                    "type": "string",
+                    "const": "test"
+                },
+                {
+                    "type": "string",
+                    "const": "other"
+                }
+            ]
+        },
+        "findingsLine": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "findingsLine.json",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+        },
+        "FindingsSite": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsSite.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "$ref": "findingsReference.json"
+                },
+                "line": {
+                    "$ref": "findingsLine.json"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "call"
+                        },
+                        {
+                            "type": "string",
+                            "const": "new"
+                        },
+                        {
+                            "type": "string",
+                            "const": "jsx"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "value"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "path",
+                "line",
+                "kind"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsSelection": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsSelection.json",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "leak"
+                },
+                {
+                    "type": "string",
+                    "const": "interface-too-narrow"
+                },
+                {
+                    "type": "string",
+                    "const": "wrong-owner"
+                },
+                {
+                    "type": "string",
+                    "const": "unclear"
+                },
+                {
+                    "type": "string",
+                    "const": "not-explained"
+                }
+            ]
+        },
+        "FindingsProposal": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsProposal.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "$ref": "findingsReference.json"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "make-public"
+                        },
+                        {
+                            "type": "string",
+                            "const": "change-owner"
+                        },
+                        {
+                            "type": "string",
+                            "const": "use-public"
+                        }
+                    ]
+                },
+                "groupRefs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "findingsReference.json"
+                    },
+                    "minItems": 1,
+                    "maxItems": 5000
+                },
+                "member": {
+                    "anyOf": [
+                        {
+                            "$ref": "findingsReference.json"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "publicMember": {
+                    "anyOf": [
+                        {
+                            "$ref": "findingsReference.json"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "findingsReference.json"
+                    },
+                    "maxItems": 5000
+                },
+                "from": {
+                    "anyOf": [
+                        {
+                            "$ref": "baselineId.json"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "to": {
+                    "anyOf": [
+                        {
+                            "$ref": "baselineId.json"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "kind",
+                "groupRefs",
+                "member",
+                "publicMember",
+                "paths",
+                "from",
+                "to"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsRoleSelections": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsRoleSelections.json",
+            "type": "object",
+            "properties": {
+                "production": {
+                    "$ref": "FindingsSelections.json"
+                },
+                "test": {
+                    "$ref": "FindingsSelections.json"
+                },
+                "other": {
+                    "$ref": "FindingsSelections.json"
+                }
+            },
+            "required": [
+                "production",
+                "test",
+                "other"
+            ],
+            "additionalProperties": false
+        },
+        "FindingsSelections": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "FindingsSelections.json",
+            "type": "object",
+            "properties": {
+                "leak": {
+                    "$ref": "findingsCount.json"
+                },
+                "interfaceTooNarrow": {
+                    "$ref": "findingsCount.json"
+                },
+                "wrongOwner": {
+                    "$ref": "findingsCount.json"
+                },
+                "unclear": {
+                    "$ref": "findingsCount.json"
+                },
+                "notExplained": {
+                    "$ref": "findingsCount.json"
+                }
+            },
+            "required": [
+                "leak",
+                "interfaceTooNarrow",
+                "wrongOwner",
+                "unclear",
+                "notExplained"
+            ],
+            "additionalProperties": false
+        },
         "DecodedBaseline": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "DecodedBaseline.json",
@@ -5093,109 +5951,6 @@
             ],
             "additionalProperties": false
         },
-        "CandidateKnipClaim": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "CandidateKnipClaim.json",
-            "type": "object",
-            "properties": {
-                "mode": {
-                    "anyOf": [
-                        {
-                            "type": "string",
-                            "const": "normal"
-                        },
-                        {
-                            "type": "string",
-                            "const": "production"
-                        }
-                    ]
-                },
-                "receiptRef": {
-                    "type": "string"
-                },
-                "outcome": {
-                    "anyOf": [
-                        {
-                            "type": "string",
-                            "const": "unknown"
-                        },
-                        {
-                            "type": "string",
-                            "const": "reported"
-                        }
-                    ]
-                }
-            },
-            "required": [
-                "mode",
-                "receiptRef",
-                "outcome"
-            ],
-            "additionalProperties": false
-        },
-        "RegistrationClue": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "RegistrationClue.json",
-            "type": "object",
-            "properties": {
-                "kind": {
-                    "type": "string",
-                    "const": "registration"
-                },
-                "operation": {
-                    "type": "string"
-                },
-                "context": {
-                    "$ref": "BoundaryRole.json"
-                },
-                "sourceRef": {
-                    "type": "string"
-                }
-            },
-            "required": [
-                "kind",
-                "operation",
-                "context",
-                "sourceRef"
-            ],
-            "additionalProperties": false
-        },
-        "UnresolvedLoaderClue": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "UnresolvedLoaderClue.json",
-            "type": "object",
-            "properties": {
-                "kind": {
-                    "type": "string",
-                    "const": "unresolved-loader"
-                },
-                "context": {
-                    "type": "string",
-                    "const": "unknown"
-                },
-                "sourceRef": {
-                    "type": "string"
-                },
-                "matchRef": {
-                    "type": "string"
-                },
-                "expression": {
-                    "type": "string"
-                },
-                "missingBinding": {
-                    "type": "string"
-                }
-            },
-            "required": [
-                "kind",
-                "context",
-                "sourceRef",
-                "matchRef",
-                "expression",
-                "missingBinding"
-            ],
-            "additionalProperties": false
-        },
         "RequiredGaps": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "RequiredGaps.json",
@@ -5234,6 +5989,10 @@
                     "type": "string",
                     "const": "A"
                 },
+                "workflow": {
+                    "type": "string",
+                    "const": "passes"
+                },
                 "status": {
                     "anyOf": [
                         {
@@ -5268,6 +6027,9 @@
                 "coverage": {
                     "$ref": "RunCoverage.json"
                 },
+                "passes": {
+                    "$ref": "RunPasses.json"
+                },
                 "artifacts": {
                     "$ref": "#/$defs/RecordRunArtifact"
                 },
@@ -5278,6 +6040,12 @@
                     "type": "string"
                 },
                 "completedAt": {
+                    "type": "string"
+                },
+                "findingsRef": {
+                    "type": "string"
+                },
+                "reportRef": {
                     "type": "string"
                 }
             },
@@ -5348,6 +6116,22 @@
                             "const": "complete"
                         }
                     ]
+                },
+                "components": {
+                    "type": "string",
+                    "const": "complete"
+                },
+                "interfaces": {
+                    "type": "string",
+                    "const": "complete"
+                },
+                "callGraph": {
+                    "type": "string",
+                    "const": "complete"
+                },
+                "comparison": {
+                    "type": "string",
+                    "const": "complete"
                 }
             },
             "required": [
@@ -5422,6 +6206,47 @@
             ],
             "additionalProperties": false
         },
+        "RunPasses": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "RunPasses.json",
+            "type": "object",
+            "properties": {
+                "components": {
+                    "$ref": "RunPublishedPass.json"
+                },
+                "interfaces": {
+                    "$ref": "RunPublishedPass.json"
+                },
+                "callGraph": {
+                    "$ref": "RunPublishedPass.json"
+                },
+                "comparison": {
+                    "$ref": "RunPublishedPass.json"
+                },
+                "save": {
+                    "$ref": "RunPublishedPass.json"
+                }
+            },
+            "additionalProperties": false
+        },
+        "RunPublishedPass": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "RunPublishedPass.json",
+            "type": "object",
+            "properties": {
+                "attemptRef": {
+                    "type": "string"
+                },
+                "recordRef": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "attemptRef",
+                "recordRef"
+            ],
+            "additionalProperties": false
+        },
         "RunArtifact": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
             "$id": "RunArtifact.json",
@@ -5441,383 +6266,4192 @@
             ],
             "additionalProperties": false
         },
-        "BehaviorEntryCallRule": {
+        "PassAttemptStart": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "BehaviorEntryCallRule.json",
+            "$id": "PassAttemptStart.json",
             "type": "object",
             "properties": {
-                "id": {
-                    "$ref": "behaviorEntryRuleId.json"
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
                 },
-                "version": {
-                    "$ref": "behaviorEntryRuleVersion.json"
+                "command": {
+                    "type": "string"
                 },
-                "library": {
-                    "$ref": "behaviorEntryText.json"
+                "attemptId": {
+                    "type": "string"
                 },
-                "entryKind": {
-                    "$ref": "behaviorEntryKind.json"
+                "runRef": {
+                    "type": "string"
                 },
-                "kind": {
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "inventoryRef": {
+                    "type": "string"
+                },
+                "inventorySha256": {
                     "type": "string",
-                    "const": "call"
+                    "pattern": "^[a-f0-9]{64}$"
                 },
-                "importName": {
-                    "$ref": "behaviorEntryModuleName.json"
+                "startedAt": {
+                    "type": "string"
                 },
-                "callPath": {
-                    "$ref": "behaviorEntryCallPath.json"
+                "hidden": {
+                    "$ref": "PassHiddenPaths.json"
+                }
+            },
+            "required": [
+                "formatVersion",
+                "command",
+                "attemptId",
+                "runRef",
+                "snapshotRef",
+                "inventoryRef",
+                "inventorySha256",
+                "startedAt"
+            ],
+            "additionalProperties": false
+        },
+        "PassHiddenPaths": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PassHiddenPaths.json",
+            "type": "object",
+            "properties": {
+                "patterns": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
                 },
-                "nameArgument": {
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "patterns",
+                "paths"
+            ],
+            "additionalProperties": false
+        },
+        "SyntaxTool": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SyntaxTool.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "node": {
+                    "type": "string"
+                },
+                "tsMorph": {
+                    "type": "string"
+                },
+                "typescript": {
+                    "type": "string"
+                },
+                "modules": {
+                    "$ref": "#/$defs/RecordString"
+                }
+            },
+            "required": [
+                "name",
+                "node",
+                "tsMorph",
+                "typescript",
+                "modules"
+            ],
+            "additionalProperties": false,
+            "$defs": {
+                "RecordString": {
+                    "type": "object",
+                    "properties": {},
+                    "unevaluatedProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "Outline": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "Outline.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "tool": {
+                    "$ref": "SyntaxTool.json"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "OutlineFile.json"
+                    }
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "OutlineSkippedFile.json"
+                    }
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "tool",
+                "files",
+                "skipped",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "OutlineFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "OutlineFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                },
+                "lineCount": {
+                    "type": "integer"
+                },
+                "declarations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "OutlineDeclaration.json"
+                    }
+                },
+                "reExports": {
+                    "type": "integer"
+                },
+                "syntaxErrors": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "path",
+                "sha256",
+                "lineCount",
+                "declarations",
+                "reExports",
+                "syntaxErrors"
+            ],
+            "additionalProperties": false
+        },
+        "OutlineDeclaration": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "OutlineDeclaration.json",
+            "type": "object",
+            "properties": {
+                "name": {
                     "anyOf": [
                         {
-                            "$ref": "behaviorEntryArgument.json"
+                            "type": "string"
                         },
                         {
                             "type": "null"
                         }
                     ]
                 },
-                "handlerArgument": {
+                "kind": {
                     "anyOf": [
                         {
-                            "$ref": "behaviorEntryArgument.json"
+                            "type": "string",
+                            "const": "function"
                         },
                         {
                             "type": "string",
-                            "const": "last"
+                            "const": "class"
+                        },
+                        {
+                            "type": "string",
+                            "const": "interface"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "enum"
+                        },
+                        {
+                            "type": "string",
+                            "const": "variable"
+                        },
+                        {
+                            "type": "string",
+                            "const": "namespace"
+                        },
+                        {
+                            "type": "string",
+                            "const": "expression"
+                        }
+                    ]
+                },
+                "exportNames": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "OutlineMember.json"
+                    }
+                }
+            },
+            "required": [
+                "name",
+                "kind",
+                "exportNames",
+                "lines",
+                "members"
+            ],
+            "additionalProperties": false
+        },
+        "OutlineMember": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "OutlineMember.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "constructor"
+                        },
+                        {
+                            "type": "string",
+                            "const": "method"
+                        },
+                        {
+                            "type": "string",
+                            "const": "property"
+                        },
+                        {
+                            "type": "string",
+                            "const": "accessor"
+                        }
+                    ]
+                },
+                "visibility": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "public"
+                        },
+                        {
+                            "type": "string",
+                            "const": "protected"
+                        },
+                        {
+                            "type": "string",
+                            "const": "private"
+                        }
+                    ]
+                },
+                "static": {
+                    "type": "boolean"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                }
+            },
+            "required": [
+                "name",
+                "kind",
+                "visibility",
+                "static",
+                "lines"
+            ],
+            "additionalProperties": false
+        },
+        "OutlineSkippedFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "OutlineSkippedFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "path",
+                "reason"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentScope": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentScope.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "reviewRef": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentScopeFile.json"
+                    }
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "reviewRef",
+                "files",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentScopeFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentScopeFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "roles": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "roleRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "noteRequired": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "path",
+                "roles",
+                "roleRefs",
+                "noteRequired"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentPacket": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentPacket.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "fileNotes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketNote.json"
+                    }
+                },
+                "components": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketComponent.json"
+                    }
+                },
+                "unknownOwners": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketUnknownOwner.json"
+                    }
+                },
+                "splitCandidates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketSplitCandidate.json"
+                    }
+                },
+                "declarations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketDeclaration.json"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "fileNotes",
+                "components"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentPacketNote": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentPacketNote.json",
+            "anyOf": [
+                {
+                    "$ref": "ComponentFileNote.json"
+                },
+                {
+                    "$ref": "ComponentUnreadFile.json"
+                }
+            ]
+        },
+        "ComponentFileNote": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentFileNote.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "does": {
+                    "type": "string"
+                },
+                "hides": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "state": {
+                    "anyOf": [
+                        {
+                            "type": "string"
                         },
                         {
                             "type": "null"
                         }
                     ]
                 },
-                "nameCall": {
-                    "$ref": "behaviorEntryNameCall.json"
-                },
-                "sameValueMethods": {
+                "words": {
                     "type": "array",
                     "items": {
-                        "$ref": "behaviorEntryMethodName.json"
+                        "type": "string"
+                    }
+                },
+                "readRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "path",
+                "does",
+                "hides",
+                "state",
+                "words",
+                "readRefs"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentUnreadFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentUnreadFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "notRead": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "path",
+                "notRead"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentPacketComponent": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentPacketComponent.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "purpose": {
+                    "type": "string"
+                },
+                "groupingReason": {
+                    "type": "string"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                },
+                "excludePaths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "readRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "purpose",
+                "groupingReason",
+                "paths",
+                "readRefs"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentPacketUnknownOwner": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentPacketUnknownOwner.json",
+            "type": "object",
+            "properties": {
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                },
+                "reason": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "paths",
+                "reason"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentPacketSplitCandidate": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentPacketSplitCandidate.json",
+            "type": "object",
+            "properties": {
+                "component": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketSplitPart.json"
+                    },
+                    "minItems": 2
+                }
+            },
+            "required": [
+                "component",
+                "reason",
+                "parts"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentPacketSplitPart": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentPacketSplitPart.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                },
+                "readRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "name",
+                "paths",
+                "readRefs"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentPacketDeclaration": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentPacketDeclaration.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "kept": {
+                    "type": "boolean"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "readRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "path",
+                "kept",
+                "note",
+                "readRefs"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentModel": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentModel.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "packetRef": {
+                    "type": "string"
+                },
+                "components": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketComponent.json"
+                    }
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentModelFile.json"
+                    }
+                },
+                "fileNotes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketNote.json"
+                    }
+                },
+                "unknownOwners": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketUnknownOwner.json"
+                    }
+                },
+                "splitCandidates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketSplitCandidate.json"
+                    }
+                },
+                "declarations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComponentPacketDeclaration.json"
+                    }
+                },
+                "hidden": {
+                    "$ref": "PassHiddenPaths.json"
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "packetRef",
+                "components",
+                "files",
+                "fileNotes",
+                "unknownOwners",
+                "splitCandidates",
+                "declarations",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "ComponentModelFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComponentModelFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "owner": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "reason": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "path",
+                "owner",
+                "reason"
+            ],
+            "additionalProperties": false
+        },
+        "SurfaceInventory": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SurfaceInventory.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "componentModelRef": {
+                    "type": "string"
+                },
+                "componentModelSha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                },
+                "tool": {
+                    "$ref": "SyntaxTool.json"
+                },
+                "components": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SurfaceComponent.json"
+                    }
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SurfaceSkippedFile.json"
+                    }
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "componentModelRef",
+                "componentModelSha256",
+                "tool",
+                "components",
+                "skipped",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "SurfaceComponent": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SurfaceComponent.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SurfaceMember.json"
+                    }
+                }
+            },
+            "required": [
+                "id",
+                "files",
+                "members"
+            ],
+            "additionalProperties": false
+        },
+        "SurfaceMember": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SurfaceMember.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "member": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "visibility": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "public"
+                        },
+                        {
+                            "type": "string",
+                            "const": "protected"
+                        }
+                    ]
+                },
+                "static": {
+                    "type": "boolean"
+                },
+                "declarations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SurfaceDeclaration.json"
+                    },
+                    "minItems": 1
+                },
+                "exportRoutes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SurfaceExportRoute.json"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "id",
+                "path",
+                "symbol",
+                "member",
+                "visibility",
+                "static",
+                "declarations",
+                "exportRoutes"
+            ],
+            "additionalProperties": false
+        },
+        "SurfaceDeclaration": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SurfaceDeclaration.json",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "function"
+                        },
+                        {
+                            "type": "string",
+                            "const": "class"
+                        },
+                        {
+                            "type": "string",
+                            "const": "interface"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "enum"
+                        },
+                        {
+                            "type": "string",
+                            "const": "variable"
+                        },
+                        {
+                            "type": "string",
+                            "const": "namespace"
+                        },
+                        {
+                            "type": "string",
+                            "const": "expression"
+                        },
+                        {
+                            "type": "string",
+                            "const": "method"
+                        },
+                        {
+                            "type": "string",
+                            "const": "property"
+                        },
+                        {
+                            "type": "string",
+                            "const": "accessor"
+                        },
+                        {
+                            "type": "string",
+                            "const": "enum-member"
+                        }
+                    ]
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "signature": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "kind",
+                "lines",
+                "signature"
+            ],
+            "additionalProperties": false
+        },
+        "SurfaceExportRoute": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SurfaceExportRoute.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "path",
+                "name"
+            ],
+            "additionalProperties": false
+        },
+        "SurfaceSkippedFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SurfaceSkippedFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "path",
+                "reason"
+            ],
+            "additionalProperties": false
+        },
+        "InterfacePacket": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "InterfacePacket.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "classification": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "InterfacePacketClassification.json"
+                    }
+                },
+                "interfaces": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "InterfacePacketInterface.json"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "classification",
+                "interfaces"
+            ],
+            "additionalProperties": false
+        },
+        "InterfacePacketClassification": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "InterfacePacketClassification.json",
+            "type": "object",
+            "properties": {
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
                     },
                     "minItems": 1,
-                    "uniqueItems": true
+                    "maxItems": 1000
+                },
+                "class": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "public"
+                        },
+                        {
+                            "type": "string",
+                            "const": "internal"
+                        },
+                        {
+                            "type": "string",
+                            "const": "unknown"
+                        }
+                    ]
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "readRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
                 }
             },
             "required": [
-                "id",
-                "version",
-                "library",
-                "entryKind",
-                "kind",
-                "importName",
-                "callPath",
-                "nameArgument",
-                "handlerArgument"
+                "members",
+                "class",
+                "reason"
             ],
             "additionalProperties": false
         },
-        "behaviorEntryRuleId": {
+        "InterfacePacketInterface": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryRuleId.json",
-            "type": "string",
-            "maxLength": 128,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-        },
-        "behaviorEntryRuleVersion": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryRuleVersion.json",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 1000000
-        },
-        "behaviorEntryText": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryText.json",
-            "type": "string",
-            "maxLength": 200,
-            "pattern": "\\S"
-        },
-        "behaviorEntryKind": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryKind.json",
-            "type": "string",
-            "maxLength": 64,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
-        },
-        "behaviorEntryModuleName": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryModuleName.json",
-            "type": "string",
-            "pattern": "^(?:node:)?(?:@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*(?:/[a-z0-9._~-]+)*$"
-        },
-        "behaviorEntryCallPath": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryCallPath.json",
-            "type": "string",
-            "pattern": "^(?:new )?[A-Za-z_$][A-Za-z0-9_$]*(?:(?:\\(\\))*\\.[A-Za-z_$][A-Za-z0-9_$]*)*$"
-        },
-        "behaviorEntryArgument": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryArgument.json",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 255
-        },
-        "behaviorEntryNameCall": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryNameCall.json",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 255
-        },
-        "behaviorEntryMethodName": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryMethodName.json",
-            "type": "string",
-            "maxLength": 128,
-            "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*$"
-        },
-        "BehaviorEntrySettingsLiteralRule": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "BehaviorEntrySettingsLiteralRule.json",
+            "$id": "InterfacePacketInterface.json",
             "type": "object",
             "properties": {
-                "id": {
-                    "$ref": "behaviorEntryRuleId.json"
+                "component": {
+                    "type": "string"
                 },
-                "version": {
-                    "$ref": "behaviorEntryRuleVersion.json"
+                "summary": {
+                    "type": "string"
                 },
-                "library": {
-                    "$ref": "behaviorEntryText.json"
-                },
-                "entryKind": {
-                    "$ref": "behaviorEntryKind.json"
-                },
-                "kind": {
-                    "type": "string",
-                    "const": "settings-literal"
-                },
-                "fileGlob": {
-                    "$ref": "behaviorEntryFileGlob.json"
-                },
-                "propertyPath": {
-                    "$ref": "behaviorEntryPropertyPath.json"
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "InterfacePacketEntry.json"
+                    },
+                    "minItems": 1
                 }
             },
             "required": [
-                "id",
-                "version",
-                "library",
-                "entryKind",
-                "kind",
-                "fileGlob",
-                "propertyPath"
+                "component",
+                "summary",
+                "entries"
             ],
             "additionalProperties": false
         },
-        "behaviorEntryFileGlob": {
+        "InterfacePacketEntry": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryFileGlob.json",
-            "type": "string",
-            "maxLength": 200,
-            "pattern": "^[^/\\s\\\\][^\\s\\\\]*$"
+            "$id": "InterfacePacketEntry.json",
+            "type": "object",
+            "properties": {
+                "member": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "signature": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "member",
+                "description"
+            ],
+            "additionalProperties": false
         },
-        "behaviorEntryPropertyPath": {
+        "InterfaceModel": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "behaviorEntryPropertyPath.json",
-            "type": "string",
-            "maxLength": 200,
-            "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)*$"
+            "$id": "InterfaceModel.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "packetRef": {
+                    "type": "string"
+                },
+                "surfaceRef": {
+                    "type": "string"
+                },
+                "componentModelRef": {
+                    "type": "string"
+                },
+                "classification": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "InterfacePacketClassification.json"
+                    }
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "InterfaceModelMember.json"
+                    }
+                },
+                "interfaces": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "InterfaceModelInterface.json"
+                    }
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "packetRef",
+                "surfaceRef",
+                "componentModelRef",
+                "classification",
+                "members",
+                "interfaces",
+                "limits"
+            ],
+            "additionalProperties": false
         },
-        "BehaviorEntryPackageBinRule": {
+        "InterfaceModelMember": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "BehaviorEntryPackageBinRule.json",
+            "$id": "InterfaceModelMember.json",
             "type": "object",
             "properties": {
                 "id": {
-                    "$ref": "behaviorEntryRuleId.json"
+                    "type": "string"
                 },
-                "version": {
-                    "$ref": "behaviorEntryRuleVersion.json"
+                "component": {
+                    "type": "string"
                 },
-                "library": {
-                    "$ref": "behaviorEntryText.json"
+                "class": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "public"
+                        },
+                        {
+                            "type": "string",
+                            "const": "internal"
+                        },
+                        {
+                            "type": "string",
+                            "const": "unknown"
+                        }
+                    ]
                 },
-                "entryKind": {
-                    "$ref": "behaviorEntryKind.json"
+                "entry": {
+                    "type": "integer"
                 },
-                "kind": {
-                    "type": "string",
-                    "const": "package-bin"
+                "inherited": {
+                    "type": "boolean"
                 }
             },
             "required": [
                 "id",
-                "version",
-                "library",
-                "entryKind",
+                "component",
+                "class",
+                "entry",
+                "inherited"
+            ],
+            "additionalProperties": false
+        },
+        "InterfaceModelInterface": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "InterfaceModelInterface.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "component": {
+                    "type": "string"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "publicAccess": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "entries": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "InterfaceModelEntry.json"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "component",
+                "summary",
+                "publicAccess",
+                "entries"
+            ],
+            "additionalProperties": false
+        },
+        "InterfaceModelEntry": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "InterfaceModelEntry.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "member": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "function"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "data"
+                        }
+                    ]
+                },
+                "description": {
+                    "type": "string"
+                },
+                "signature": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "name",
+                "member",
+                "kind",
+                "description",
+                "signature"
+            ],
+            "additionalProperties": false
+        },
+        "ModelFreeze": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ModelFreeze.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "records": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ModelFreezeRecord.json"
+                    },
+                    "minItems": 3,
+                    "maxItems": 3
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "records",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "ModelFreezeRecord": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ModelFreezeRecord.json",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "component-model"
+                        },
+                        {
+                            "type": "string",
+                            "const": "surface-inventory"
+                        },
+                        {
+                            "type": "string",
+                            "const": "interface-model"
+                        }
+                    ]
+                },
+                "ref": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                }
+            },
+            "required": [
+                "kind",
+                "ref",
+                "sha256"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphPosition": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphPosition.json",
+            "type": "object",
+            "properties": {
+                "line": {
+                    "type": "integer"
+                },
+                "column": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "line",
+                "column"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraph": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraph.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "tool": {
+                    "$ref": "SyntaxTool.json"
+                },
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphGroup.json"
+                    }
+                },
+                "edges": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphEdge.json"
+                    }
+                },
+                "omittedEdges": {
+                    "type": "integer"
+                },
+                "coverage": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphFileCoverage.json"
+                    }
+                },
+                "unbound": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphUnboundSite.json"
+                    }
+                },
+                "unboundCounts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphUnboundCount.json"
+                    }
+                },
+                "unresolvedModules": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphUnresolvedModule.json"
+                    }
+                },
+                "packages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphPackage.json"
+                    }
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "CallGraphSkippedFile.json"
+                    }
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "tool",
+                "groups",
+                "edges",
+                "omittedEdges",
+                "coverage",
+                "unbound",
+                "unboundCounts",
+                "unresolvedModules",
+                "packages",
+                "skipped",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphGroup": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphGroup.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "compilerSettingsRef": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "id",
+                "compilerSettingsRef",
+                "files"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphEdge": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphEdge.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "group": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "call"
+                        },
+                        {
+                            "type": "string",
+                            "const": "new"
+                        },
+                        {
+                            "type": "string",
+                            "const": "jsx"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "value"
+                        }
+                    ]
+                },
+                "from": {
+                    "$ref": "CallGraphSite.json"
+                },
+                "to": {
+                    "$ref": "CallGraphTarget.json"
+                },
+                "writtenPath": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "group",
+                "kind",
+                "from",
+                "to",
+                "writtenPath"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphSite": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphSite.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "declaration": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "start": {
+                    "$ref": "CallGraphPosition.json"
+                },
+                "end": {
+                    "$ref": "CallGraphPosition.json"
+                }
+            },
+            "required": [
+                "path",
+                "symbol",
+                "declaration",
+                "start",
+                "end"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphTarget": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphTarget.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "symbol": {
+                    "type": "string"
+                },
+                "member": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "path",
+                "symbol",
+                "member"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphFileCoverage": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphFileCoverage.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "callSites": {
+                    "type": "integer"
+                },
+                "bound": {
+                    "type": "integer"
+                },
+                "outside": {
+                    "type": "integer"
+                },
+                "unbound": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "path",
+                "callSites",
+                "bound",
+                "outside",
+                "unbound"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphUnboundSite": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphUnboundSite.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "group": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "call"
+                        },
+                        {
+                            "type": "string",
+                            "const": "new"
+                        },
+                        {
+                            "type": "string",
+                            "const": "jsx"
+                        }
+                    ]
+                },
+                "reason": {
+                    "$ref": "CallGraphUnboundReason.json"
+                },
+                "from": {
+                    "$ref": "CallGraphSite.json"
+                },
+                "expression": {
+                    "type": "string"
+                },
+                "writtenPath": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "id",
+                "group",
+                "kind",
+                "reason",
+                "from",
+                "expression",
+                "writtenPath"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphUnboundReason": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphUnboundReason.json",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "computed-member"
+                },
+                {
+                    "type": "string",
+                    "const": "computed-callee"
+                },
+                {
+                    "type": "string",
+                    "const": "untyped-value"
+                },
+                {
+                    "type": "string",
+                    "const": "unresolved-type"
+                },
+                {
+                    "type": "string",
+                    "const": "unknown-member"
+                },
+                {
+                    "type": "string",
+                    "const": "unresolved-import"
+                }
+            ]
+        },
+        "CallGraphUnboundCount": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphUnboundCount.json",
+            "type": "object",
+            "properties": {
+                "reason": {
+                    "$ref": "CallGraphUnboundReason.json"
+                },
+                "sites": {
+                    "type": "integer"
+                },
+                "saved": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "reason",
+                "sites",
+                "saved"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphUnresolvedModule": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphUnresolvedModule.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "CallGraphModuleKind.json"
+                },
+                "imports": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "name",
+                "kind",
+                "imports"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphModuleKind": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphModuleKind.json",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "relative"
+                },
+                {
+                    "type": "string",
+                    "const": "alias"
+                },
+                {
+                    "type": "string",
+                    "const": "snapshot-package"
+                },
+                {
+                    "type": "string",
+                    "const": "external"
+                }
+            ]
+        },
+        "CallGraphPackage": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphPackage.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "workspace": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "name",
+                "path",
+                "workspace"
+            ],
+            "additionalProperties": false
+        },
+        "CallGraphSkippedFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "CallGraphSkippedFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "path",
+                "reason"
+            ],
+            "additionalProperties": false
+        },
+        "Comparison": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "Comparison.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "inputs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonInput.json"
+                    },
+                    "minItems": 5,
+                    "maxItems": 5
+                },
+                "edges": {
+                    "$ref": "ComparisonEdgeCounts.json"
+                },
+                "callSites": {
+                    "$ref": "ComparisonCallSites.json"
+                },
+                "leaks": {
+                    "$ref": "ComparisonRoleCounts.json"
+                },
+                "uses": {
+                    "$ref": "ComparisonRoleCounts.json"
+                },
+                "leakGroups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonGroup.json"
+                    }
+                },
+                "useGroups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonGroup.json"
+                    }
+                },
+                "unclassifiedGroups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonUnclassifiedGroup.json"
+                    }
+                },
+                "unownedSites": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonUnownedSite.json"
+                    }
+                },
+                "unownedFiles": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonUnownedFile.json"
+                    }
+                },
+                "leakyComponents": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "components": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonComponent.json"
+                    }
+                },
+                "splitEvidence": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonSplitEvidence.json"
+                    }
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "inputs",
+                "edges",
+                "callSites",
+                "leaks",
+                "uses",
+                "leakGroups",
+                "useGroups",
+                "unclassifiedGroups",
+                "unownedSites",
+                "unownedFiles",
+                "leakyComponents",
+                "components",
+                "splitEvidence",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonInput": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonInput.json",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "model-freeze"
+                        },
+                        {
+                            "type": "string",
+                            "const": "component-model"
+                        },
+                        {
+                            "type": "string",
+                            "const": "interface-model"
+                        },
+                        {
+                            "type": "string",
+                            "const": "call-graph"
+                        },
+                        {
+                            "type": "string",
+                            "const": "scope-list"
+                        }
+                    ]
+                },
+                "ref": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                }
+            },
+            "required": [
+                "kind",
+                "ref",
+                "sha256"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonEdgeCounts": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonEdgeCounts.json",
+            "type": "object",
+            "properties": {
+                "total": {
+                    "type": "integer"
+                },
+                "sameOwner": {
+                    "type": "integer"
+                },
+                "publicUses": {
+                    "type": "integer"
+                },
+                "leaks": {
+                    "type": "integer"
+                },
+                "unclassified": {
+                    "type": "integer"
+                },
+                "unowned": {
+                    "type": "integer"
+                },
+                "omitted": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "total",
+                "sameOwner",
+                "publicUses",
+                "leaks",
+                "unclassified",
+                "unowned",
+                "omitted"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonCallSites": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonCallSites.json",
+            "type": "object",
+            "properties": {
+                "total": {
+                    "type": "integer"
+                },
+                "unbound": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "total",
+                "unbound"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonRoleCounts": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonRoleCounts.json",
+            "type": "object",
+            "properties": {
+                "production": {
+                    "$ref": "ComparisonCount.json"
+                },
+                "test": {
+                    "$ref": "ComparisonCount.json"
+                },
+                "other": {
+                    "$ref": "ComparisonCount.json"
+                }
+            },
+            "required": [
+                "production",
+                "test",
+                "other"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonCount": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonCount.json",
+            "type": "object",
+            "properties": {
+                "groups": {
+                    "type": "integer"
+                },
+                "sites": {
+                    "type": "integer"
+                },
+                "typeSites": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "groups",
+                "sites",
+                "typeSites"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonGroup": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonGroup.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "component": {
+                    "type": "string"
+                },
+                "member": {
+                    "type": "string"
+                },
+                "entry": {
+                    "type": "integer"
+                },
+                "callerComponent": {
+                    "type": "string"
+                },
+                "callerRole": {
+                    "$ref": "ComparisonRole.json"
+                },
+                "sites": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonSite.json"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "id",
+                "component",
+                "member",
+                "entry",
+                "callerComponent",
+                "callerRole",
+                "sites"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonRole": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonRole.json",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "production"
+                },
+                {
+                    "type": "string",
+                    "const": "test"
+                },
+                {
+                    "type": "string",
+                    "const": "other"
+                }
+            ]
+        },
+        "ComparisonSite": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonSite.json",
+            "type": "object",
+            "properties": {
+                "edgeRef": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "call"
+                        },
+                        {
+                            "type": "string",
+                            "const": "new"
+                        },
+                        {
+                            "type": "string",
+                            "const": "jsx"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "value"
+                        }
+                    ]
+                },
+                "from": {
+                    "$ref": "CallGraphSite.json"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "writtenPath": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "edgeRef",
+                "kind",
+                "from",
+                "target",
+                "writtenPath"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonUnclassifiedGroup": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonUnclassifiedGroup.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "component": {
+                    "type": "string"
+                },
+                "reason": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "unknown-class"
+                        },
+                        {
+                            "type": "string",
+                            "const": "test-file"
+                        },
+                        {
+                            "type": "string",
+                            "const": "no-member"
+                        }
+                    ]
+                },
+                "member": {
+                    "type": "string"
+                },
+                "entry": {
+                    "anyOf": [
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "callerComponent": {
+                    "type": "string"
+                },
+                "callerRole": {
+                    "$ref": "ComparisonRole.json"
+                },
+                "sites": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonSite.json"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "id",
+                "component",
+                "reason",
+                "member",
+                "entry",
+                "callerComponent",
+                "callerRole",
+                "sites"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonUnownedSite": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonUnownedSite.json",
+            "type": "object",
+            "properties": {
+                "edgeRef": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "call"
+                        },
+                        {
+                            "type": "string",
+                            "const": "new"
+                        },
+                        {
+                            "type": "string",
+                            "const": "jsx"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "value"
+                        }
+                    ]
+                },
+                "from": {
+                    "$ref": "CallGraphSite.json"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "writtenPath": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "callerComponent": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "callerRole": {
+                    "$ref": "ComparisonRole.json"
+                },
+                "component": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "targetRole": {
+                    "$ref": "ComparisonRole.json"
+                },
+                "class": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "public"
+                        },
+                        {
+                            "type": "string",
+                            "const": "internal"
+                        },
+                        {
+                            "type": "string",
+                            "const": "unknown"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "edgeRef",
+                "kind",
+                "from",
+                "target",
+                "writtenPath",
+                "callerComponent",
+                "callerRole",
+                "component",
+                "targetRole",
+                "class"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonUnownedFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonUnownedFile.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "reason": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "role": {
+                    "$ref": "ComparisonRole.json"
+                },
+                "usesOut": {
+                    "type": "integer"
+                },
+                "internalUsesOut": {
+                    "type": "integer"
+                },
+                "usesIn": {
+                    "type": "integer"
+                },
+                "callerComponents": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "path",
+                "reason",
+                "role",
+                "usesOut",
+                "internalUsesOut",
+                "usesIn",
+                "callerComponents"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonComponent": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonComponent.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "leaksIn": {
+                    "$ref": "ComparisonRoleCounts.json"
+                },
+                "leaksOut": {
+                    "$ref": "ComparisonRoleCounts.json"
+                },
+                "usesIn": {
+                    "$ref": "ComparisonRoleCounts.json"
+                },
+                "publicMembers": {
+                    "type": "integer"
+                },
+                "unusedPublicMembers": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "callSites": {
+                    "$ref": "ComparisonCallSites.json"
+                }
+            },
+            "required": [
+                "id",
+                "leaksIn",
+                "leaksOut",
+                "usesIn",
+                "publicMembers",
+                "unusedPublicMembers",
+                "callSites"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonSplitEvidence": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonSplitEvidence.json",
+            "type": "object",
+            "properties": {
+                "component": {
+                    "type": "string"
+                },
+                "parts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonSplitPart.json"
+                    },
+                    "minItems": 2
+                },
+                "restFiles": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "component",
+                "parts",
+                "restFiles"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonSplitPart": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonSplitPart.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "files": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "internalEdges": {
+                    "type": "integer"
+                },
+                "toParts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonPartEdges.json"
+                    }
+                },
+                "toRest": {
+                    "type": "integer"
+                },
+                "fromRest": {
+                    "type": "integer"
+                },
+                "users": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonPartUser.json"
+                    }
+                },
+                "otherUses": {
+                    "type": "integer"
+                },
+                "unownedUses": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "name",
+                "files",
+                "internalEdges",
+                "toParts",
+                "toRest",
+                "fromRest",
+                "users",
+                "otherUses",
+                "unownedUses"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonPartEdges": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonPartEdges.json",
+            "type": "object",
+            "properties": {
+                "part": {
+                    "type": "string"
+                },
+                "edges": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "part",
+                "edges"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonPartUser": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonPartUser.json",
+            "type": "object",
+            "properties": {
+                "component": {
+                    "type": "string"
+                },
+                "edges": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "component",
+                "edges"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonReviewList": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonReviewList.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonReviewGroup.json"
+                    }
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "groups",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonReviewGroup": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonReviewGroup.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "component": {
+                    "type": "string"
+                },
+                "member": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "declarations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonReviewDeclaration.json"
+                    },
+                    "minItems": 1
+                },
+                "entry": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "callerComponent": {
+                    "type": "string"
+                },
+                "callerRole": {
+                    "$ref": "ComparisonRole.json"
+                },
+                "sites": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonReviewSite.json"
+                    },
+                    "minItems": 1
+                }
+            },
+            "required": [
+                "id",
+                "component",
+                "member",
+                "path",
+                "declarations",
+                "entry",
+                "reason",
+                "callerComponent",
+                "callerRole",
+                "sites"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonReviewDeclaration": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonReviewDeclaration.json",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "type": "string"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "signature": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "kind",
+                "lines",
+                "signature"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonReviewSite": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonReviewSite.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "declaration": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "call"
+                        },
+                        {
+                            "type": "string",
+                            "const": "new"
+                        },
+                        {
+                            "type": "string",
+                            "const": "jsx"
+                        },
+                        {
+                            "type": "string",
+                            "const": "type"
+                        },
+                        {
+                            "type": "string",
+                            "const": "value"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "path",
+                "line",
+                "declaration",
                 "kind"
             ],
             "additionalProperties": false
         },
-        "BehaviorEntryRuleList": {
+        "ComparisonReviewPacket": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "BehaviorEntryRuleList.json",
+            "$id": "ComparisonReviewPacket.json",
             "type": "object",
             "properties": {
                 "formatVersion": {
                     "type": "number",
                     "const": 1
                 },
-                "rules": {
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "explanations": {
                     "type": "array",
                     "items": {
-                        "$ref": "BehaviorEntryRule.json"
+                        "$ref": "ComparisonPacketExplanation.json"
+                    }
+                },
+                "notExplained": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonPacketNotExplained.json"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "explanations"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonPacketExplanation": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonPacketExplanation.json",
+            "type": "object",
+            "properties": {
+                "group": {
+                    "type": "string"
+                },
+                "selection": {
+                    "$ref": "ComparisonReviewSelection.json"
+                },
+                "explanation": {
+                    "type": "string"
+                },
+                "owner": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "caller"
+                        },
+                        {
+                            "type": "string",
+                            "const": "member"
+                        }
+                    ]
+                },
+                "publicMember": {
+                    "type": "string"
+                },
+                "readRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                },
+                "searchRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
                     },
                     "minItems": 1
                 }
             },
             "required": [
-                "formatVersion",
-                "rules"
+                "group",
+                "selection",
+                "explanation",
+                "readRefs"
             ],
             "additionalProperties": false
         },
-        "BehaviorEntryRule": {
+        "ComparisonReviewSelection": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "BehaviorEntryRule.json",
+            "$id": "ComparisonReviewSelection.json",
             "anyOf": [
                 {
-                    "$ref": "BehaviorEntryCallRule.json"
+                    "type": "string",
+                    "const": "leak"
                 },
                 {
-                    "$ref": "BehaviorEntrySettingsLiteralRule.json"
+                    "type": "string",
+                    "const": "interface-too-narrow"
                 },
                 {
-                    "$ref": "BehaviorEntryPackageBinRule.json"
+                    "type": "string",
+                    "const": "wrong-owner"
+                },
+                {
+                    "type": "string",
+                    "const": "unclear"
                 }
             ]
         },
-        "ResourceAccessRule": {
+        "ComparisonPacketNotExplained": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "ResourceAccessRule.json",
+            "$id": "ComparisonPacketNotExplained.json",
             "type": "object",
             "properties": {
-                "id": {
-                    "$ref": "behaviorEntryRuleId.json"
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1,
+                    "maxItems": 1000
                 },
-                "version": {
-                    "$ref": "behaviorEntryRuleVersion.json"
+                "reason": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "groups",
+                "reason"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonReview": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonReview.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
                 },
-                "library": {
-                    "$ref": "behaviorEntryText.json"
+                "attemptId": {
+                    "type": "string"
                 },
-                "resourceKind": {
-                    "$ref": "resourceAccessKind.json"
+                "snapshotRef": {
+                    "type": "string"
                 },
-                "operation": {
-                    "$ref": "resourceAccessOperation.json"
+                "packetRef": {
+                    "type": "string"
                 },
-                "importName": {
-                    "$ref": "behaviorEntryModuleName.json"
+                "comparisonRef": {
+                    "type": "string"
                 },
-                "callPath": {
-                    "$ref": "behaviorEntryCallPath.json"
+                "listRef": {
+                    "type": "string"
                 },
-                "typePath": {
+                "groups": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonReviewedGroup.json"
+                    }
+                },
+                "proposals": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "ComparisonProposal.json"
+                    }
+                },
+                "counts": {
+                    "$ref": "ComparisonReviewRoleCounts.json"
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "packetRef",
+                "comparisonRef",
+                "listRef",
+                "groups",
+                "proposals",
+                "counts",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonReviewedGroup": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonReviewedGroup.json",
+            "type": "object",
+            "properties": {
+                "group": {
+                    "type": "string"
+                },
+                "component": {
+                    "type": "string"
+                },
+                "member": {
+                    "type": "string"
+                },
+                "callerComponent": {
+                    "type": "string"
+                },
+                "callerRole": {
+                    "$ref": "ComparisonRole.json"
+                },
+                "sites": {
+                    "type": "integer"
+                },
+                "selection": {
                     "anyOf": [
                         {
-                            "$ref": "resourceAccessTypePath.json"
+                            "$ref": "ComparisonReviewSelection.json"
+                        },
+                        {
+                            "type": "string",
+                            "const": "not-explained"
+                        }
+                    ]
+                },
+                "explanation": {
+                    "type": "string"
+                },
+                "owner": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "caller"
+                        },
+                        {
+                            "type": "string",
+                            "const": "member"
                         },
                         {
                             "type": "null"
                         }
                     ]
                 },
-                "nameCall": {
-                    "$ref": "resourceAccessCall.json"
+                "publicMember": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
                 },
-                "nameArgument": {
-                    "$ref": "behaviorEntryArgument.json"
+                "readRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "searchRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "group",
+                "component",
+                "member",
+                "callerComponent",
+                "callerRole",
+                "sites",
+                "selection",
+                "explanation",
+                "owner",
+                "publicMember",
+                "readRefs",
+                "searchRefs"
+            ],
+            "additionalProperties": false
+        },
+        "ComparisonProposal": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "ComparisonProposal.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "make-public"
+                        },
+                        {
+                            "type": "string",
+                            "const": "change-owner"
+                        },
+                        {
+                            "type": "string",
+                            "const": "use-public"
+                        }
+                    ]
+                },
+                "groupRefs": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    },
+                    "minItems": 1
+                },
+                "member": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "publicMember": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "paths": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "from": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                },
+                "to": {
+                    "anyOf": [
+                        {
+                            "type": "string"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
                 }
             },
             "required": [
                 "id",
-                "version",
-                "library",
-                "resourceKind",
-                "operation",
-                "importName",
-                "callPath",
-                "typePath",
-                "nameCall",
-                "nameArgument"
+                "kind",
+                "groupRefs",
+                "member",
+                "publicMember",
+                "paths",
+                "from",
+                "to"
             ],
             "additionalProperties": false
         },
-        "resourceAccessKind": {
+        "ComparisonReviewRoleCounts": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "resourceAccessKind.json",
-            "type": "string",
-            "maxLength": 64,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            "$id": "ComparisonReviewRoleCounts.json",
+            "type": "object",
+            "properties": {
+                "production": {
+                    "$ref": "ComparisonReviewCounts.json"
+                },
+                "test": {
+                    "$ref": "ComparisonReviewCounts.json"
+                },
+                "other": {
+                    "$ref": "ComparisonReviewCounts.json"
+                }
+            },
+            "required": [
+                "production",
+                "test",
+                "other"
+            ],
+            "additionalProperties": false
         },
-        "resourceAccessOperation": {
+        "ComparisonReviewCounts": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "resourceAccessOperation.json",
-            "type": "string",
-            "maxLength": 64,
-            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+            "$id": "ComparisonReviewCounts.json",
+            "type": "object",
+            "properties": {
+                "leak": {
+                    "type": "integer"
+                },
+                "interfaceTooNarrow": {
+                    "type": "integer"
+                },
+                "wrongOwner": {
+                    "type": "integer"
+                },
+                "unclear": {
+                    "type": "integer"
+                },
+                "notExplained": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "leak",
+                "interfaceTooNarrow",
+                "wrongOwner",
+                "unclear",
+                "notExplained"
+            ],
+            "additionalProperties": false
         },
-        "resourceAccessTypePath": {
+        "PassRead": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "resourceAccessTypePath.json",
-            "type": "string",
-            "pattern": "^[A-Za-z_$][A-Za-z0-9_$]*(?:(?:\\(\\))*\\.[A-Za-z_$][A-Za-z0-9_$]*)*$"
-        },
-        "resourceAccessCall": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "resourceAccessCall.json",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 255
-        },
-        "ResourceAccessRuleList": {
-            "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "ResourceAccessRuleList.json",
+            "$id": "PassRead.json",
             "type": "object",
             "properties": {
                 "formatVersion": {
                     "type": "number",
                     "const": 1
                 },
-                "rules": {
+                "id": {
+                    "type": "string"
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                },
+                "lines": {
                     "type": "array",
                     "items": {
-                        "$ref": "ResourceAccessRule.json"
+                        "type": "integer"
                     },
-                    "minItems": 1
+                    "minItems": 2,
+                    "maxItems": 2
+                },
+                "totalLines": {
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
                 }
             },
             "required": [
                 "formatVersion",
+                "id",
+                "attemptId",
+                "snapshotRef",
+                "path",
+                "sha256",
+                "lines",
+                "totalLines",
+                "text"
+            ],
+            "additionalProperties": false
+        },
+        "PassSearch": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PassSearch.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "id": {
+                    "type": "string"
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "query": {
+                    "$ref": "PassSearchQuery.json"
+                },
+                "outcome": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "match"
+                        },
+                        {
+                            "type": "string",
+                            "const": "no-match"
+                        },
+                        {
+                            "type": "string",
+                            "const": "truncated"
+                        }
+                    ]
+                },
+                "tool": {
+                    "$ref": "PassSearchTool.json"
+                },
+                "scope": {
+                    "$ref": "PassSearchScope.json"
+                },
+                "limits": {
+                    "$ref": "PassSearchLimits.json"
+                },
+                "matchedLines": {
+                    "type": "integer"
+                },
+                "matches": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "PassSearchMatch.json"
+                    }
+                },
+                "filesAtMatchLimit": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "notes": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "id",
+                "attemptId",
+                "snapshotRef",
+                "query",
+                "outcome",
+                "tool",
+                "scope",
+                "limits",
+                "matchedLines",
+                "matches",
+                "filesAtMatchLimit",
+                "notes"
+            ],
+            "additionalProperties": false
+        },
+        "PassSearchQuery": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PassSearchQuery.json",
+            "type": "object",
+            "properties": {
+                "text": {
+                    "type": "string"
+                },
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "fixed-string"
+                        },
+                        {
+                            "type": "string",
+                            "const": "pattern"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "text",
+                "kind"
+            ],
+            "additionalProperties": false
+        },
+        "PassSearchTool": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PassSearchTool.json",
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "const": "ripgrep"
+                },
+                "version": {
+                    "type": "string"
+                },
+                "program": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                },
+                "arguments": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "removedEnvironment": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "exitCode": {
+                    "anyOf": [
+                        {
+                            "type": "integer"
+                        },
+                        {
+                            "type": "null"
+                        }
+                    ]
+                }
+            },
+            "required": [
+                "name",
+                "version",
+                "program",
+                "sha256",
+                "arguments",
+                "removedEnvironment",
+                "exitCode"
+            ],
+            "additionalProperties": false
+        },
+        "PassSearchScope": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PassSearchScope.json",
+            "type": "object",
+            "properties": {
+                "root": {
+                    "type": "string",
+                    "const": "snapshot"
+                },
+                "inventoryRef": {
+                    "type": "string"
+                },
+                "indexedRegularFiles": {
+                    "type": "integer"
+                },
+                "searchedFiles": {
+                    "type": "integer"
+                },
+                "symbolicLinks": {
+                    "type": "integer"
+                },
+                "captureExclusions": {
+                    "$ref": "PassSearchExclusions.json"
+                },
+                "hiddenFiles": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "root",
+                "inventoryRef",
+                "indexedRegularFiles",
+                "searchedFiles",
+                "symbolicLinks",
+                "captureExclusions"
+            ],
+            "additionalProperties": false
+        },
+        "PassSearchExclusions": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PassSearchExclusions.json",
+            "type": "object",
+            "properties": {
+                "ref": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                },
+                "rules": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "ref",
+                "path",
+                "sha256",
                 "rules"
             ],
             "additionalProperties": false
         },
-        "InspectionClue": {
+        "PassSearchLimits": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": "InspectionClue.json",
-            "anyOf": [
-                {
-                    "$ref": "RegistrationClue.json"
+            "$id": "PassSearchLimits.json",
+            "type": "object",
+            "properties": {
+                "maxMatchesPerFile": {
+                    "type": "integer"
                 },
-                {
-                    "$ref": "UnresolvedLoaderClue.json"
+                "maxMatches": {
+                    "type": "integer"
+                },
+                "maxLineCodeUnits": {
+                    "type": "integer"
+                },
+                "maxOutputBytes": {
+                    "type": "integer"
+                },
+                "timeoutMs": {
+                    "type": "integer"
                 }
-            ]
+            },
+            "required": [
+                "maxMatchesPerFile",
+                "maxMatches",
+                "maxLineCodeUnits",
+                "maxOutputBytes",
+                "timeoutMs"
+            ],
+            "additionalProperties": false
+        },
+        "PassSearchMatch": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "PassSearchMatch.json",
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "text": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "validUtf8": {
+                    "type": "boolean"
+                }
+            },
+            "required": [
+                "path",
+                "sha256",
+                "line",
+                "text",
+                "truncated",
+                "validUtf8"
+            ],
+            "additionalProperties": false
+        },
+        "SaveRecord": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveRecord.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "inputs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SaveInput.json"
+                    },
+                    "minItems": 1
+                },
+                "candidates": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SaveCandidate.json"
+                    },
+                    "minItems": 4,
+                    "maxItems": 4
+                },
+                "baseline": {
+                    "$ref": "SaveBaselineNumbers.json"
+                },
+                "discovery": {
+                    "$ref": "SaveDiscoveryNumbers.json"
+                },
+                "findings": {
+                    "$ref": "SaveFindingsNumbers.json"
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "inputs",
+                "candidates",
+                "baseline",
+                "discovery",
+                "findings",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "SaveInput": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveInput.json",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "stage-1-inputs"
+                        },
+                        {
+                            "type": "string",
+                            "const": "stage-1-discovery"
+                        },
+                        {
+                            "type": "string",
+                            "const": "inventory"
+                        },
+                        {
+                            "type": "string",
+                            "const": "model-freeze"
+                        },
+                        {
+                            "type": "string",
+                            "const": "component-model"
+                        },
+                        {
+                            "type": "string",
+                            "const": "scope-list"
+                        },
+                        {
+                            "type": "string",
+                            "const": "surface-inventory"
+                        },
+                        {
+                            "type": "string",
+                            "const": "interface-model"
+                        },
+                        {
+                            "type": "string",
+                            "const": "call-graph"
+                        },
+                        {
+                            "type": "string",
+                            "const": "comparison"
+                        },
+                        {
+                            "type": "string",
+                            "const": "leak-review"
+                        },
+                        {
+                            "type": "string",
+                            "const": "read-record"
+                        }
+                    ]
+                },
+                "ref": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "ref",
+                "sha256"
+            ],
+            "additionalProperties": false
+        },
+        "SaveCandidate": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveCandidate.json",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "baseline"
+                        },
+                        {
+                            "type": "string",
+                            "const": "discovery"
+                        },
+                        {
+                            "type": "string",
+                            "const": "findings"
+                        },
+                        {
+                            "type": "string",
+                            "const": "report"
+                        }
+                    ]
+                },
+                "name": {
+                    "type": "string"
+                },
+                "fixedPath": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "name",
+                "fixedPath",
+                "sha256"
+            ],
+            "additionalProperties": false
+        },
+        "SaveBaselineNumbers": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveBaselineNumbers.json",
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "string"
+                },
+                "components": {
+                    "type": "integer"
+                },
+                "interfaces": {
+                    "type": "integer"
+                },
+                "entries": {
+                    "type": "integer"
+                },
+                "documentedEntries": {
+                    "type": "integer"
+                },
+                "publicOperations": {
+                    "type": "integer"
+                },
+                "privateOperations": {
+                    "type": "integer"
+                },
+                "units": {
+                    "type": "integer"
+                },
+                "accesses": {
+                    "$ref": "SaveAccessNumbers.json"
+                },
+                "sourceNotes": {
+                    "type": "integer"
+                },
+                "reviewBytes": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id",
+                "components",
+                "interfaces",
+                "entries",
+                "documentedEntries",
+                "publicOperations",
+                "privateOperations",
+                "units",
+                "accesses",
+                "sourceNotes",
+                "reviewBytes"
+            ],
+            "additionalProperties": false
+        },
+        "SaveAccessNumbers": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveAccessNumbers.json",
+            "type": "object",
+            "properties": {
+                "leakSites": {
+                    "$ref": "SaveKept.json"
+                },
+                "useGroups": {
+                    "$ref": "SaveKept.json"
+                },
+                "unownedUses": {
+                    "$ref": "SaveKept.json"
+                },
+                "mergedSites": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "leakSites",
+                "useGroups",
+                "unownedUses",
+                "mergedSites"
+            ],
+            "additionalProperties": false
+        },
+        "SaveKept": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveKept.json",
+            "type": "object",
+            "properties": {
+                "kept": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "kept",
+                "total"
+            ],
+            "additionalProperties": false
+        },
+        "SaveDiscoveryNumbers": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveDiscoveryNumbers.json",
+            "type": "object",
+            "properties": {
+                "questions": {
+                    "type": "integer"
+                },
+                "gaps": {
+                    "type": "integer"
+                },
+                "madeQuestions": {
+                    "type": "integer"
+                },
+                "madeGaps": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "questions",
+                "gaps",
+                "madeQuestions",
+                "madeGaps"
+            ],
+            "additionalProperties": false
+        },
+        "SaveFindingsNumbers": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveFindingsNumbers.json",
+            "type": "object",
+            "properties": {
+                "leakGroups": {
+                    "type": "integer"
+                },
+                "splitCandidates": {
+                    "type": "integer"
+                },
+                "proposals": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "leakGroups",
+                "splitCandidates",
+                "proposals"
+            ],
+            "additionalProperties": false
+        },
+        "SaveNotAssessed": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveNotAssessed.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "snapshotRef": {
+                    "type": "string"
+                },
+                "entryAnalysis": {
+                    "$ref": "SaveNotAssessedFact.json"
+                },
+                "resourceAccess": {
+                    "$ref": "SaveNotAssessedFact.json"
+                },
+                "limits": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "snapshotRef",
+                "entryAnalysis",
+                "resourceAccess",
+                "limits"
+            ],
+            "additionalProperties": false
+        },
+        "SaveNotAssessedFact": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveNotAssessedFact.json",
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "const": "not-assessed"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "status",
+                "reason"
+            ],
+            "additionalProperties": false
+        },
+        "SaveFinish": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveFinish.json",
+            "type": "object",
+            "properties": {
+                "formatVersion": {
+                    "type": "number",
+                    "const": 1
+                },
+                "attemptId": {
+                    "type": "string"
+                },
+                "completedAt": {
+                    "type": "string"
+                },
+                "fixed": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "SaveFixedFile.json"
+                    },
+                    "minItems": 4,
+                    "maxItems": 4
+                }
+            },
+            "required": [
+                "formatVersion",
+                "attemptId",
+                "completedAt",
+                "fixed"
+            ],
+            "additionalProperties": false
+        },
+        "SaveFixedFile": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "SaveFixedFile.json",
+            "type": "object",
+            "properties": {
+                "kind": {
+                    "anyOf": [
+                        {
+                            "type": "string",
+                            "const": "baseline"
+                        },
+                        {
+                            "type": "string",
+                            "const": "discovery"
+                        },
+                        {
+                            "type": "string",
+                            "const": "findings"
+                        },
+                        {
+                            "type": "string",
+                            "const": "report"
+                        }
+                    ]
+                },
+                "ref": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "sha256": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "kind",
+                "ref",
+                "path",
+                "sha256"
+            ],
+            "additionalProperties": false
         },
         "ReadDocumentFileRequest": {
             "$schema": "https://json-schema.org/draft/2020-12/schema",

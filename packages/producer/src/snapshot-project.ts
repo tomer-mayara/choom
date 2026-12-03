@@ -1,7 +1,7 @@
 import { posix } from 'node:path';
 import type * as TsMorph from 'ts-morph';
 import { assert } from './record-checks.ts';
-import { SnapshotFileSystem, type SnapshotFiles } from './stage-1-settings.ts';
+import { type InventoryFile, SnapshotFileSystem, type SnapshotFiles } from './stage-1-settings.ts';
 
 // The ts-morph project of a saved snapshot. It runs on the in-memory file system
 // of the Stage 1 settings collector, which holds only the indexed regular files of
@@ -12,6 +12,18 @@ import { SnapshotFileSystem, type SnapshotFiles } from './stage-1-settings.ts';
 // that the caller gives. A compiler input that the settings or a loaded file name
 // and the snapshot does not hold is a gap, and the project opens without it.
 export type ProjectTools = Pick<typeof TsMorph, 'InMemoryFileSystemHost' | 'Project' | 'ts'>;
+// The rule of a pass that does not read some indexed files (CR-006): why the pass does
+// not read a file, or undefined when it reads the file. Without a rule, a file that is
+// not UTF-8 text stops the read.
+type UnreadRule = (file: InventoryFile) => string | undefined;
+// The links of the workspace members of a pass (CR-006, ticket G5), as a package manager
+// makes them in a node_modules folder: for the folder of each link, such as
+// node_modules/@shop/model, the folder of the member that it names, such as packages/model.
+// Both are snapshot paths, and . is the root folder of the snapshot.
+export type PackageLinks = ReadonlyMap<string, string>;
+// What a pass changes in the view of the project (CR-006): the rule of the files that the
+// pass does not read, and the links of the workspace members.
+export interface PassView { unread?: UnreadRule; links?: PackageLinks }
 // The compiler settings of the project: their reference in the Stage 1 settings
 // record (null for none), the configuration file that names the compiler inputs, the
 // files entries of that configuration as it writes them, and the parsed compiler options.
@@ -25,7 +37,7 @@ export interface OutsideRead { operation: 'read-file' | 'read-directory' | 'file
 // file. It has the fields of a discovery gap without its ID and evidence. Its subject
 // is the snapshot file that names the input: the configuration file or the loaded
 // file. `missing` and the reason name the missing file or type package.
-export interface ProjectGap {
+interface ProjectGap {
   kind: 'missing-compiler-input'; input: 'files' | 'types' | 'reference-path' | 'reference-types'; missing: string;
   subjectRefs: string[]; reason: string;
 }
@@ -40,10 +52,6 @@ export interface SnapshotProject {
 }
 
 export const virtualRoot = '/repo';
-// What the outsideReads of a record mean, in the words of the record.
-export const outsideReadsNote = 'outsideReads lists each request of the project for a path that the snapshot does not hold: ' +
-  'a file or folder read, or a check whether it exists. The answer was not found. The project reads only indexed snapshot ' +
-  'files, checked against their inventory digests, and paths are as the project sees them below ' + virtualRoot + '.';
 // The text of a source file is its saved bytes as UTF-8. A file that is not UTF-8 text stops the read.
 const utf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 const readOnly = (): Error => new Error('The snapshot project is read-only.');
@@ -57,22 +65,71 @@ const missingFile = 'but the snapshot does not hold that file.';
 const missingTypes = 'but the snapshot holds no declaration file for it.';
 const openedWithout = 'The project opened without it.';
 
+// Gives each indexed file in the folder of a workspace member a second path in the folder
+// of each link that names the member, as a link of a package manager does. The file at
+// that path is the indexed file, with its bytes and its digest. Returns the path of the
+// indexed file of each such path. The caller gives no link in a folder that the snapshot holds.
+function linkFiles(files: SnapshotFileSystem, links: PackageLinks): Map<string, string> {
+  const linked = new Map<string, string>();
+  if (links.size === 0) return linked;
+  const linksOf = new Map<string, string[]>();
+  for (const [link, member] of links) {
+    const folder = posix.join(virtualRoot, member);
+    linksOf.set(folder, [...linksOf.get(folder) ?? [], posix.join(virtualRoot, link)]);
+  }
+  for (const [path, file] of [...files.indexed]) {
+    for (let folder = posix.dirname(path); folder !== '/'; folder = posix.dirname(folder)) {
+      for (const link of linksOf.get(folder) ?? []) {
+        const linkPath = link + path.slice(folder.length);
+        files.indexed.set(linkPath, file);
+        files.memory.writeFileSync(linkPath, '');
+        linked.set(linkPath, path);
+      }
+    }
+  }
+  return linked;
+}
+
 // The file system host of the project: the indexed files of the snapshot, read only.
 // The in-memory file system holds only the indexed files, so it answers "not found"
 // for any other path, with the errors that ts-morph expects.
 class SnapshotHost implements TsMorph.FileSystemHost {
   readonly outside = new Map<string, OutsideRead>();
   private readonly files: SnapshotFileSystem;
+  private readonly unread: UnreadRule | undefined;
+  // The path of the indexed file of each path that a link gives.
+  private readonly linked: ReadonlyMap<string, string>;
   // TypeScript can catch an error of a host read, so the project checks this failure after each operation.
   private failure: unknown;
 
-  constructor(files: SnapshotFileSystem) {
+  constructor(files: SnapshotFileSystem, view: PassView) {
     this.files = files;
+    this.unread = view.unread;
+    this.linked = linkFiles(files, view.links ?? new Map());
   }
 
   private outsideRead(operation: OutsideRead['operation'], path: string): void {
     const key = operation + ' ' + path;
     if (!this.outside.has(key)) this.outside.set(key, { operation, path });
+  }
+
+  // The indexed file at a path, or undefined for a path that the snapshot does not hold.
+  // At the first request for a file that the rule of the pass does not read, the
+  // project removes the file, so that it answers "not found" for it after that.
+  private indexed(path: string): InventoryFile | undefined {
+    const file = this.files.indexed.get(path);
+    if (file === undefined || this.unread === undefined) return file;
+    let reason: string | undefined;
+    try {
+      reason = this.unread(file);
+    } catch (error) {
+      this.failure ??= error;
+      throw error;
+    }
+    if (reason === undefined) return file;
+    this.files.indexed.delete(path);
+    this.files.memory.deleteSync(path);
+    return undefined;
   }
 
   // Throws the first failed read of an indexed file, if there was one.
@@ -83,10 +140,11 @@ class SnapshotHost implements TsMorph.FileSystemHost {
 
   isCaseSensitive(): boolean { return true; }
   getCurrentDirectory(): string { return virtualRoot; }
-  realpathSync(path: string): string { return path; }
+  // The real path of a path that a link gives is the path of the file in the folder of the member.
+  realpathSync(path: string): string { return this.linked.get(path) ?? path; }
 
   fileExistsSync(path: string): boolean {
-    const found = this.files.indexed.has(standard(path));
+    const found = this.indexed(standard(path)) !== undefined;
     if (!found) this.outsideRead('file-exists', standard(path));
     return found;
   }
@@ -102,7 +160,7 @@ class SnapshotHost implements TsMorph.FileSystemHost {
   directoryExists(path: string): Promise<boolean> { return Promise.resolve(this.directoryExistsSync(path)); }
 
   readFileSync(path: string): string {
-    const file = this.files.indexed.get(standard(path));
+    const file = this.indexed(standard(path));
     if (file === undefined) {
       this.outsideRead('read-file', standard(path));
       return this.files.memory.readFileSync(standard(path));
@@ -198,11 +256,17 @@ function referenceGaps(file: TsMorph.SourceFile, files: SnapshotFileSystem, proj
 }
 
 // Opens the project of the saved snapshot with the compiler settings. The project
-// adds no file until the caller asks for one.
-export function openSnapshotProject(snapshot: SnapshotFiles, settings: ProjectSettings, tools: ProjectTools): SnapshotProject {
+// adds no file until the caller asks for one. With the rule of a pass, the project does
+// not see a file that the pass does not read. With the links of a pass, the type checker
+// finds a workspace member by its name, and it reads each file of the member at its own
+// path, also when the settings set preserveSymlinks: so it holds one file for one snapshot file.
+export function openSnapshotProject(snapshot: SnapshotFiles, settings: ProjectSettings, tools: ProjectTools,
+  view: PassView = {}): SnapshotProject {
   const files = new SnapshotFileSystem(snapshot, tools);
-  const host = new SnapshotHost(files);
-  const project = new tools.Project({ fileSystem: host, compilerOptions: settings.compilerOptions as TsMorph.CompilerOptions });
+  const host = new SnapshotHost(files, view);
+  const compilerOptions = view.links === undefined ? settings.compilerOptions
+    : { ...settings.compilerOptions, preserveSymlinks: false };
+  const project = new tools.Project({ fileSystem: host, compilerOptions: compilerOptions as TsMorph.CompilerOptions });
   const gaps = settingsGaps(settings, files, project, tools.ts);
   host.check();
   const loaded = new Set<string>();
@@ -230,7 +294,8 @@ export type SyntaxReader =<Result>(path: string, read: (source: TsMorph.ts.Sourc
 
 // Opens a project without compiler settings on the saved snapshot. Each file is
 // parsed when it is read and forgotten after, so the project holds at most one
-// file. The source queries of Stages 3, 4 and 5 read their files with it.
+// file. The component pass reads its files with it, as the source queries of
+// Stages 3, 4 and 5 did in a run of the six stages.
 export function openSyntaxReader(snapshot: SnapshotFiles, tools: ProjectTools): SyntaxReader {
   const { sourceFile } = openSnapshotProject(snapshot, syntaxOnly, tools);
   return (path, read) => {
@@ -243,41 +308,21 @@ export function openSyntaxReader(snapshot: SnapshotFiles, tools: ProjectTools): 
   };
 }
 
-// The syntax tree of one snapshot file and the type checker of a program that holds only that file.
-export interface CheckedText { source: TsMorph.ts.SourceFile; checker: TsMorph.ts.TypeChecker }
-
-// The compiler options of a program of one file: a JavaScript file is part of the
-// program, and the program loads no library file. They do not change the parse.
-const oneFileProgram: TsMorph.CompilerOptions = { allowJs: true, noLib: true };
-
-// A project that holds one snapshot file alone: its saved bytes as UTF-8 text,
-// below the virtual root, on a file system in memory that holds no other file.
-// Bytes that are not UTF-8 text stop the parse.
-function oneFileProject(path: string, bytes: Buffer, tools: ProjectTools, compilerOptions: TsMorph.CompilerOptions): TsMorph.SourceFile {
-  const virtual = posix.join(virtualRoot, path);
-  const memory = new tools.InMemoryFileSystemHost();
-  memory.writeFileSync(virtual, utf8.decode(bytes));
-  return new tools.Project({ fileSystem: memory, compilerOptions }).addSourceFileAtPath(virtual);
-}
-
-// Parses the saved bytes of one snapshot file as the syntax reader parses the file:
-// as UTF-8 text, without compiler settings, below the virtual root. The shared record
-// checks use it: they read the bytes and check them against the inventory themselves.
-// Bytes that are not UTF-8 text stop the parse.
-export function parseSnapshotText(path: string, bytes: Buffer, tools: ProjectTools): TsMorph.ts.SourceFile {
-  return oneFileProject(path, bytes, tools, syntaxOnly.compilerOptions as TsMorph.CompilerOptions).compilerNode;
-}
-
-// Parses the saved bytes of one snapshot file as parseSnapshotText does, and binds the
-// names of that file with the type checker of a program that holds only that file.
-// The checker finds which declaration of the file each name uses. It reads no other
-// file, so it resolves no import. The caller reads and checks the bytes.
-export function checkSnapshotText(path: string, bytes: Buffer, tools: ProjectTools): CheckedText {
-  const file = oneFileProject(path, bytes, tools, oneFileProgram);
-  const program = file.getProject().getProgram().compilerObject;
-  const source = program.getSourceFile(file.getFilePath());
-  assert(source, 'The program of the file does not hold ' + path + '.');
-  return { source, checker: program.getTypeChecker() };
+// The line of a position in the text that the parser read, as the excerpts number
+// lines: CRLF, CR and LF end a line, and U+2028 and U+2029 do not. The text leaves
+// out a byte order mark at the start of a file.
+export function lineLookup(text: string): (position: number) => number {
+  const lineStarts = [0];
+  for (const match of text.matchAll(/\r\n|\r|\n/g)) lineStarts.push(match.index + match[0].length);
+  return position => {
+    let low = 0; let high = lineStarts.length;
+    while (low + 1 < high) {
+      const middle = (low + high) >>> 1;
+      if ((lineStarts[middle] as number) <= position) low = middle;
+      else high = middle;
+    }
+    return low + 1;
+  };
 }
 
 // The parser diagnostics of a parsed file. TypeScript keeps them in an internal field.

@@ -15,6 +15,10 @@ const listItem = (packet: ReviewPacket, key: string): Record<string, unknown> =>
   if (item === undefined) throw new Error("The packet has no " + key);
   return item;
 };
+// The refusal of a role record whose selector selects no file of the inventory (ticket D2).
+const selectsNoFile = (selector: string, number: number): string => `The selector ${selector} of the role record ${number} ` +
+  "selects no file of the inventory. A selector is the exact path of a file or of a folder, such as lib/ or lib. It is text, " +
+  "not a pattern.";
 
 const reviewCases: ReviewCase[] = [
   { name: "one test use is classified as an exclusively test unit", change: packet => {
@@ -61,10 +65,16 @@ const reviewCases: ReviewCase[] = [
     message: "Only a .json, .yaml or .yml file can take a JSON Pointer: scope-notes-001#/0" },
   { name: "a role has an unknown basis", change: (packet) => { listItem(packet, "roles").basis = "guessed"; },
     message: "Invalid role." },
+  // Ticket D2: a selector is the exact path of a file or of a folder of the inventory, and not a pattern.
+  { name: "a role selector is a pattern", change: (packet) => { listItem(packet, "roles").selector = "packages/lib/**"; },
+    message: selectsNoFile("packages/lib/**", 1) },
+  { name: "the second role selector names a file that the inventory does not have", change: (packet) => {
+    packet.review.roles = [listItem(packet, "roles"), { ...listItem(packet, "roles"), selector: "src/app.ts" }];
+  }, message: selectsNoFile("src/app.ts", 2) },
   { name: "a question uses an artifact ID", change: (packet) => { listItem(packet, "questions").id = "inventory-001"; },
     message: "Invalid question or gap." },
-  // Later stages keep each question and gap unchanged, and Stage 6 saves them only when
-  // the viewer can open them. So Stage 1 checks the question and gap contract of the viewer.
+  // The later records keep each question and gap unchanged, and the save pass saves them only
+  // when the viewer can open them. So Stage 1 checks the question and gap contract of the viewer.
   { name: "a gap has 101 subject references",
     change: (packet) => { listItem(packet, "gaps").subjectRefs = Array.from({ length: 101 }, (_, index) => `file-${index}.ts`); },
     message: "The questions and gaps do not match the discovery contract of the viewer. The discovery result exceeds a limit " +
@@ -72,17 +82,17 @@ const reviewCases: ReviewCase[] = [
   { name: "a question has another field", change: (packet) => { listItem(packet, "questions").answer = "Yes."; },
     message: "The questions and gaps do not match the discovery contract of the viewer. " +
       'The discovery result is invalid at questions.0: Unrecognized key: "answer"' },
-  // GB-01b: each subject names something that the run holds, as Stages 4 to 6 check later.
+  // GB-01b: each subject names something that the run holds, as the shared record checks require later.
   { name: "a gap names a file that is not in the snapshot",
     change: (packet) => { listItem(packet, "gaps").subjectRefs = ["tsconfig.missing.json", "src/no-such-file.ts"]; },
     message: `The subject src/no-such-file.ts of the gap s1-gap-001 names nothing. ${subjectForms}` },
   { name: "a question names a folder without /**", change: (packet) => { listItem(packet, "questions").subjectRefs = ["packages/lib"]; },
     message: "The subject packages/lib of the question s1-question-001 names a folder without /**. Write the folder as packages/lib/**." },
-  // Stage 2 adds the first entry candidates, and Stage 4 the first baseline items.
+  // Stage 1 has no entry candidates and no baseline items.
   { name: "a question names a baseline item, which Stage 1 does not have",
     change: (packet) => { listItem(packet, "questions").subjectRefs = ["billing.purpose"]; },
     message: `The subject billing.purpose of the question s1-question-001 names nothing. ${subjectForms}` },
-  // Stages 4 to 6 reserve the baseline ID for the fixed baseline, and later stages keep each question and gap.
+  // The fixed baseline has the baseline ID, and the later records keep each question and gap.
   { name: "a question uses the baseline ID", change: (packet) => { listItem(packet, "questions").id = "baseline-check"; },
     message: "The ID baseline-check is reserved for the baseline. Use a different ID." },
   { name: "a gap uses the baseline ID", change: (packet) => { listItem(packet, "gaps").id = "baseline-check"; },
@@ -132,7 +142,7 @@ describe("Stage 1 review and excerpt checks", () => {
     });
   }, 60_000);
 
-  // GB-01b: before Stage 2 adds entry candidates and Stage 4 baseline items, a subject
+  // GB-01b: in Stage 1, which has no entry candidates and no baseline items, a subject
   // names a file or folder of the snapshot, the snapshot ID, or a question or gap. A
   // gap that finish adds from a tool record counts, such as the gap of the missing Git
   // evidence: the scratch target is not a Git repository.
@@ -142,6 +152,18 @@ describe("Stage 1 review and excerpt checks", () => {
       const packet = reviewPacket(excerpt);
       listItem(packet, "questions").subjectRefs = ["app.ts", "packages/lib/**", "snapshot-check", "s1-gap-001",
         "s1-git-identity-gap-001"];
+      expect(stageOne(run, "finish", writeReview(run, packet))).toMatchObject({ status: 0, stderr: "" });
+    });
+  }, 60_000);
+
+  // Ticket D2: each role selector selects a file of the inventory, by its exact path or by a folder that holds it.
+  test("saves a review whose role selectors name a file, and a folder with and without a final /", () => {
+    withScratch((scratch) => {
+      const { run, excerpt } = capturedStageOneRun(scratch);
+      const packet = reviewPacket(excerpt);
+      const [first] = packet.review.roles as Record<string, unknown>[];
+      packet.review.roles = [["app.ts", ["source"]], ["packages/lib", ["source"]], ["packages/", ["configuration"]]]
+        .map(([selector, roles]) => ({ ...first, selector, roles }));
       expect(stageOne(run, "finish", writeReview(run, packet))).toMatchObject({ status: 0, stderr: "" });
     });
   }, 60_000);

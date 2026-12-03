@@ -1,13 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { Baseline, BaselineDecision, BaselineDecisionValue } from "@choom/baseline-model/contracts";
-import { checkBaselineDocument, validateBaseline, validateDocumentation, type VersionDecisions }
-  from "../../../src/record-baseline.ts";
+import type { BaselineDecision, BaselineDecisionValue } from "@choom/baseline-model/contracts";
+import { checkBaselineDocument, type VersionDecisions } from "../../../src/record-baseline.ts";
 
-// The statements of a baseline in the producer's record checks: the order in which
-// the checks visit them, and the statement names in their messages. The checks run
-// the shared baseline rules of @choom/baseline-model, so this is an integration suite.
+// The statements of a baseline in the producer's checks of a baseline document, and
+// the statement names in their messages. The checks run the shared baseline rules
+// of @choom/baseline-model, so this is an integration suite.
 type Fields = Record<string, unknown>;
-interface Issue { id: string; kind: string; reason: string; subjectRefs: string[]; evidenceRefs: string[] }
 
 const proposed = (value: unknown): Fields => ({ value, status: "proposed", evidenceRefs: ["launch"] });
 const entryPath = "orders-api.documentation.entries.list-orders";
@@ -59,33 +57,10 @@ function statementOf(baseline: Fields, name: string): Fields {
   return value as Fields;
 }
 
-// The checks of the item statements do not read the documentation. A documentation
-// entry needs a public access point, so a test of a null access list removes it.
-function withoutDocumentation(baseline: Fields): Fields {
-  delete statementOf(baseline, "orders-api").documentation;
-  return baseline;
-}
-
 function accept(baseline: Fields, names: readonly string[]): Fields {
   for (const name of names) Object.assign(statementOf(baseline, name), { status: "accepted", acceptanceRef: "decisions-001" });
   return baseline;
 }
-
-// The calls that a check makes to its claim and evidence callbacks, with the names of the cited statements.
-function recordedCalls(baseline: Baseline): { calls: string[]; claim(id: unknown): void; evidence(record: unknown): void } {
-  const names = new Map<unknown, string>(statementNames.map((name) => [statementOf(baseline as unknown as Fields, name), name]));
-  const calls: string[] = [];
-  return { calls, claim: (id) => calls.push(`claim ${String(id)}`),
-    evidence: (record) => calls.push(`evidence ${names.get(record) ?? "another record"}`) };
-}
-
-function discovery(subjects: string[] = []): Fields {
-  const gaps: Issue[] = subjects.length ? [{ id: "gap-1", kind: "intent", reason: "Unknown.", subjectRefs: subjects,
-    evidenceRefs: ["launch"] }] : [];
-  return { questions: [], gaps };
-}
-
-const noSources = { records: new Map(), verify: () => undefined, verified: new Set() };
 
 // A first version has no parent, and publication accepts no intent in it.
 describe("the statuses of a first version", () => {
@@ -97,6 +72,51 @@ describe("the statuses of a first version", () => {
 
   test("accepts a baseline whose statements are all proposed", () => {
     expect(() => checkBaselineDocument(documentedBaseline())).not.toThrow();
+  });
+});
+
+// The producer profile runs before the shared baseline rules, and the display
+// limits of the viewer run after them. A message of the shared rules names the
+// path and the item that it is in.
+const component = (baseline: Fields, id: string): Fields => statementOf(baseline, id);
+const firstVersionCases: [string, (baseline: Fields) => void, string][] = [
+  ["a baseline with a parent version", (baseline) => { baseline.parentId = "base-0"; }, "Expected a first proposed baseline."],
+  ["a baseline with no components", (baseline) => { baseline.components = []; },
+    "The baseline has no components. The producer needs at least one component."],
+  ["a component with a null purpose", (baseline) => { Object.assign(statementOf(baseline, "cli.purpose"), { value: null }); },
+    "Component cli has no purpose. The producer needs a purpose for each component."],
+  ["a component with a null grouping reason", (baseline) => {
+    Object.assign(statementOf(baseline, "http.groupingReason"), { value: null });
+  }, "Component http has no grouping reason. The producer needs a grouping reason for each component."],
+  ["a component with no membership paths", (baseline) => { statementOf(baseline, "http.membership").value = { paths: [] }; },
+    "Component http has no membership paths. The producer needs at least one path for each component."],
+  ["a cycle of component parents", (baseline) => {
+    component(baseline, "cli").parent = proposed("http");
+    component(baseline, "http").parent = proposed("cli");
+  }, "The baseline is invalid at components.0.parent.value (component cli): Component parents must not form a cycle."],
+  ["a glob membership selector", (baseline) => { statementOf(baseline, "cli.membership").value = { paths: ["*.ts"] }; },
+    "The baseline is invalid at components.0.membership.value.paths.0 (component cli): " +
+    "Expected a safe relative path or a subtree ending in '/**'."],
+  ["a documentation entry with an access point that the interface does not record", (baseline) => {
+    statementOf(baseline, entryPath).accessPoint = "POST /orders";
+  }, "The baseline is invalid at interfaces.0.documentation.entries.0.accessPoint (interface orders-api): " +
+    "Entry access must match this interface's recorded access."],
+  ["more than 500 architecture records", (baseline) => {
+    (baseline.rules as Fields[]).push(...Array.from({ length: 496 }, (_, index) => ({ id: `rule-${index}`, name: "Rule",
+      subject: proposed(null), expected: proposed(null), check: proposed(null) })));
+  }, "Baseline exceeds the 500-record display limit."],
+  ["more than 16 component levels", (baseline) => {
+    (baseline.components as Fields[]).push(...Array.from({ length: 17 }, (_, index) => ({ id: `level-${index}`, name: "Level",
+      purpose: proposed("Group the level."), membership: proposed({ paths: [`level-${index}/**`] }),
+      groupingReason: proposed("One level."), ...(index > 0 ? { parent: proposed(`level-${index - 1}`) } : {}) })));
+  }, "Baseline exceeds the 16-parent-level display limit."],
+];
+
+describe("the producer profile, the shared rules and the display limits of a first version", () => {
+  test.each(firstVersionCases)("refuse %s", (_name, change, message) => {
+    const input = documentedBaseline();
+    change(input);
+    expect(() => checkBaselineDocument(input)).toThrow(new Error(message));
   });
 });
 
@@ -170,102 +190,5 @@ describe("the statuses of a next version", () => {
     expect(() => checkBaselineDocument(input, decisionRecord(acceptAll))).toThrow(new Error(
       "The ID orders-api of the version is also the ID of the interface orders-api. The baseline ID is reserved. " +
       "Use another decision record ID."));
-  });
-});
-
-describe("the run checks of the baseline items", () => {
-  test("claim each item ID, then check the evidence of each item statement without its documentation, in item order", () => {
-    const baseline = checkBaselineDocument(documentedBaseline());
-    const recorded = recordedCalls(baseline);
-    validateBaseline({ baseline, discovery: discovery(), claim: recorded.claim, evidence: recorded.evidence });
-    const statements = (id: string): string[] => statementNames
-      .filter((name) => name.startsWith(`${id}.`) && !name.includes(".documentation.")).map((name) => `evidence ${name}`);
-    expect(recorded.calls).toEqual(["cli", "http", "orders-api", "orders", "only-http"]
-      .flatMap((id) => [`claim ${id}`, ...statements(id)]));
-  });
-
-  test.each(["orders-api.owner", "orders-api.publicAccess", "orders-api.allowedConsumers", "orders-api.promises", "orders.identity",
-    "orders.owner", "orders.accessRules", "only-http.subject", "only-http.expected", "only-http.check"])(
-    "refuse a null %s that no question or gap names", (name) => {
-      const input = withoutDocumentation(documentedBaseline());
-      Object.assign(statementOf(input, name), { value: null });
-      const baseline = checkBaselineDocument(input);
-      const check = (subjects: string[]) => (): unknown =>
-        validateBaseline({ baseline, discovery: discovery(subjects), claim: () => undefined, evidence: () => undefined });
-      expect(check([])).toThrow(new Error(`Unexplained unknown intent: ${name}`));
-      expect(check([`${name.split(".")[0] ?? ""}.other`])).not.toThrow();
-    });
-
-  // The rule of the viewer: a subject names an item when it equals the item ID or starts with the ID and a dot.
-  test("accept a null statement of an item that a subject names by its ID, and not by a longer ID or another case", () => {
-    const input = withoutDocumentation(documentedBaseline());
-    Object.assign(statementOf(input, "orders.owner"), { value: null });
-    const baseline = checkBaselineDocument(input);
-    const check = (subjects: string[]) => (): unknown =>
-      validateBaseline({ baseline, discovery: discovery(subjects), claim: () => undefined, evidence: () => undefined });
-    expect(check(["orders"])).not.toThrow();
-    expect(check(["orders-api.owner", "ordersx.owner", "Orders.owner", "orders"])).not.toThrow();
-    expect(check(["orders-api.owner", "ordersx.owner", "Orders.owner"])).toThrow(new Error("Unexplained unknown intent: orders.owner"));
-  });
-
-  test("name the first null statement of an item in field order, and accept a null parent", () => {
-    const input = withoutDocumentation(documentedBaseline());
-    for (const name of ["orders-api.promises", "orders-api.publicAccess"]) Object.assign(statementOf(input, name), { value: null });
-    const baseline = checkBaselineDocument(input);
-    expect(statementOf(baseline as unknown as Fields, "cli.parent").value).toBeNull();
-    expect(() => validateBaseline({ baseline, discovery: discovery(), claim: () => undefined, evidence: () => undefined }))
-      .toThrow(new Error("Unexplained unknown intent: orders-api.publicAccess"));
-  });
-});
-
-describe("the run checks of the interface documentation", () => {
-  test("check the evidence of each documentation statement in the order of the documentation", () => {
-    const baseline = checkBaselineDocument(documentedBaseline());
-    const recorded = recordedCalls(baseline);
-    validateDocumentation({ baseline, discovery: discovery(), evidence: recorded.evidence, source: noSources, reviewedRanges: [] });
-    expect(recorded.calls).toEqual(statementNames.filter((name) => name.includes(".documentation."))
-      .map((name) => `evidence ${name}`));
-  });
-
-  test.each([["orders-api.documentation.summary"], [`${entryPath}.description`], [`${entryPath}.signature`]])(
-    "refuse a null %s unless a question or gap names it", (name) => {
-      const input = documentedBaseline();
-      Object.assign(statementOf(input, name), { value: null });
-      const baseline = checkBaselineDocument(input);
-      const check = (subjects: string[]) => (): void =>
-        validateDocumentation({ baseline, discovery: discovery(subjects), evidence: () => undefined, source: noSources, reviewedRanges: [] });
-      expect(check(["orders-api"])).toThrow(new Error(`Invalid or unexplained documentation fact: ${name}`));
-      expect(check([name])).not.toThrow();
-    });
-
-  test("refuse a null kind unless a question or gap names it", () => {
-    const input = documentedBaseline();
-    const entry = statementOf(input, entryPath);
-    delete entry.signature;
-    delete entry.interaction;
-    Object.assign(statementOf(input, `${entryPath}.kind`), { value: null });
-    const baseline = checkBaselineDocument(input);
-    const check = (subjects: string[]) => (): void =>
-      validateDocumentation({ baseline, discovery: discovery(subjects), evidence: () => undefined, source: noSources, reviewedRanges: [] });
-    expect(check([])).toThrow(new Error(`Invalid or unexplained documentation fact: ${entryPath}.kind`));
-    expect(check([`${entryPath}.kind`])).not.toThrow();
-  });
-
-  test("refuse a null interaction fact unless a question or gap names that fact", () => {
-    const input = documentedBaseline();
-    Object.assign(statementOf(input, `${entryPath}.interaction`).value as Fields, { failures: null });
-    const baseline = checkBaselineDocument(input);
-    const check = (subjects: string[]) => (): void =>
-      validateDocumentation({ baseline, discovery: discovery(subjects), evidence: () => undefined, source: noSources, reviewedRanges: [] });
-    expect(check([`${entryPath}.interaction`])).toThrow(new Error(`Invalid or unexplained documentation fact: ${entryPath}.interaction`));
-    expect(check([`${entryPath}.interaction.failures`])).not.toThrow();
-  });
-
-  test("name the first unexplained documentation statement in documentation order", () => {
-    const input = documentedBaseline();
-    for (const name of [`${entryPath}.signature`, `${entryPath}.description`]) Object.assign(statementOf(input, name), { value: null });
-    const baseline = checkBaselineDocument(input);
-    expect(() => validateDocumentation({ baseline, discovery: discovery(), evidence: () => undefined, source: noSources,
-      reviewedRanges: [] })).toThrow(new Error(`Invalid or unexplained documentation fact: ${entryPath}.description`));
   });
 });

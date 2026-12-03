@@ -9,7 +9,7 @@ import { hash } from './record-checks.ts';
 import { saveVersionFolder } from './version-folder.ts';
 
 // The next action of the baseline command. It makes the next version of the
-// published baseline of a run that Stage 6 completed, from a decision record that
+// published baseline of a completed run (completed-run.ts), from a decision record that
 // baseline decide saved as decisions/<id>.yaml: nextBaselineVersion of
 // @choom/baseline-model accepts the decided statements. The command checks the
 // decider as baseline decide does. It checks the YAML text of the version with the
@@ -22,10 +22,10 @@ import { saveVersionFolder } from './version-folder.ts';
 // version has no discovery result until a new run maps it.
 
 /** A saved file of the run: its ID, its path in the run folder and the SHA-256 of its bytes. */
-export interface FileLink { id: string; path: string; sha256: string }
+interface FileLink { id: string; path: string; sha256: string }
 
 /** The version record, baselines/<version ID>/version.json. */
-export interface VersionRecord { formatVersion: 1; baseline: FileLink; parent: FileLink; decisions: FileLink }
+interface VersionRecord { formatVersion: 1; baseline: FileLink; parent: FileLink; decisions: FileLink }
 
 export interface MadeVersion {
   status: 'version-made';

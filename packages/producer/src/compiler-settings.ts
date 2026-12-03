@@ -1,21 +1,25 @@
 import { assert, type Fields, object } from './record-checks.ts';
-import { type ProjectSettings, snapshotPath } from './snapshot-project.ts';
+import type { ProjectSettings } from './snapshot-project.ts';
 import { type CompilerContext, compilerContexts, type SourceFile } from './stage-4-graph-profile.ts';
 
-// The compiler settings of one source file of the snapshot, chosen by the rule of
-// the Stage 4 graph groups: the first fully parsed configuration of the settings
-// record that selects the file, else the named Choom parsing profile, else no
-// settings. The Stage 3 exports action and the Stage 4 references action open the
-// snapshot project with these settings and save their description in the record.
+// The compiler settings of one source file of the snapshot, chosen by the rule of the
+// compiler contexts (stage-4-graph-profile.ts): the first fully parsed configuration of
+// the settings record that selects the file, else the named Choom parsing profile, else
+// no settings. The interface pass and the call graph open the snapshot project with
+// these settings. In a run of the six stages, the Stage 3 exports action and the Stage 4
+// references action did so too, and saved a description of the settings in their
+// records. The six stages are retired (CR-006, ticket R1), and that description went
+// with them.
 export interface FileSettings {
-  // The name of the compiler context of the file, as the Stage 4 graph profile names its group.
+  // The name of the compiler context of the file, as compilerContexts names its group.
   group: string;
   // The reference of the settings in the settings record, or null for no settings.
   ref: string | null;
   project: ProjectSettings;
-  // The description of the settings that a record saves.
-  record: Fields;
 }
+
+// The files of one group of compiler settings, in the order of the files, and their settings.
+export interface SettingsGroup<File extends SourceFile> { settings: FileSettings; files: File[] }
 
 // Stage 1 finish registers the selected settings record with this ID.
 export const settingsRef = 'settings-001';
@@ -31,29 +35,31 @@ export function savedSettings(bytes: Buffer | undefined, snapshotRef: unknown): 
 
 const strings = (value: unknown): string[] => Array.isArray(value) ? value.filter(item => typeof item === 'string') : [];
 
-// The compiler settings of the first compiler context of the file. otherContextRefs
-// names the settings of the other contexts that select the file.
-export function fileSettings(settings: Fields, file: SourceFile): FileSettings {
+// The compiler settings of the first compiler context of the file.
+function fileSettings(settings: Fields, file: SourceFile): FileSettings {
   const { groups, parsingProfile } = compilerContexts(settings, [{ path: file.path, sha256: file.sha256 }], settingsRef);
-  const [context, ...others] = groups as [CompilerContext, ...CompilerContext[]];
-  const otherContextRefs = others.map(other => other.ref);
-  const { name: group, config, ref } = context;
+  const { name: group, config, ref } = groups[0] as CompilerContext;
   if (config !== null) {
-    const configPath = String(config.path);
     const compilerOptions = object(config.compilerOptions) ? config.compilerOptions : {};
-    return { group, ref, project: { ref, configPath, files: strings((config.declared as Fields | undefined)?.files), compilerOptions },
-      record: { source: 'configuration', configPath: snapshotPath(configPath),
-        reason: 'The first fully parsed configuration of ' + settingsRef + ' that selects the file.', compilerOptions,
-        otherContextRefs } };
+    return { group, ref, project: { ref, configPath: String(config.path),
+      files: strings((config.declared as Fields | undefined)?.files), compilerOptions } };
   }
-  const noConfig = 'No parsed configuration of ' + settingsRef + ' selects the file, and the record names ';
-  if (parsingProfile !== null) {
-    const compilerOptions = { ...parsingProfile.compilerOptions };
-    return { group, ref, project: { ref, configPath: null, files: [], compilerOptions },
-      record: { source: 'parsing-profile', profileId: parsingProfile.id, reason: noConfig + 'the Choom parsing profile.',
-        compilerOptions, otherContextRefs } };
+  if (parsingProfile !== null)
+    return { group, ref, project: { ref, configPath: null, files: [], compilerOptions: { ...parsingProfile.compilerOptions } } };
+  return { group, ref: null, project: { ref: null, configPath: null, files: [], compilerOptions: {} } };
+}
+
+// The groups of the files with the same compiler settings, in the order of their first file
+// (CR-006). A file is in the group of its compiler settings, which fileSettings chooses. The
+// call graph (pass 4) and the surface inventory (pass 3) make one type checker for each
+// group. Ticket I1 moved this rule out of the call graph, so that both passes use it.
+export function settingsGroups<File extends SourceFile>(settings: Fields, files: readonly File[]): Map<string, SettingsGroup<File>> {
+  const groups = new Map<string, SettingsGroup<File>>();
+  for (const file of files) {
+    const chosen = fileSettings(settings, file);
+    const group = groups.get(chosen.group) ?? { settings: chosen, files: [] };
+    groups.set(chosen.group, group);
+    group.files.push(file);
   }
-  return { group, ref: null, project: { ref: null, configPath: null, files: [], compilerOptions: {} },
-    record: { source: 'fallback', reason: noConfig + 'no parsing profile. The project uses no compiler settings, as the ' +
-      'configuration-free fallback of the Stage 4 graph profile does.', compilerOptions: {}, otherContextRefs } };
+  return groups;
 }

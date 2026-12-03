@@ -56,7 +56,7 @@ Both pairs scored 1.0. The subscriptions have different state owners and
 notification behavior; the UI pair duplicates a private rendering helper.
 Neither established a redundant public capability.
 
-The tooling scan found useful differences: [Stage 2 `safeName`](../../packages/producer/src/stage-2-commands.ts)
+The tooling scan found useful differences: Stage 2 `safeName`
 and [Stage 4 `safePath`](../../packages/producer/src/stage-4-graph-profile.ts) scored 1.0 while
 rejecting different character sets. Normalizing literals hides the difference
 between their regular expressions. Whether the policies should agree remains
@@ -141,7 +141,7 @@ Missing facts remain unknown. Matching names, signatures or scores cannot fill t
 These are assessment statuses, separate from baseline proposed/accepted status.
 Potential redundancy is a recorded judgment, not proof of equivalence or a confirmed
 rule violation. Recommendations remain optional proposals. Apply
-[DRY3](../coding-principles.md#share-proven-concepts-and-keep-abstractions-simple)
+DRY3
 to a later extraction decision; it does not suppress detection of a pair.
 
 ## Portable report and identity
@@ -356,7 +356,7 @@ The completion evidence records observed results and platform limits separately.
 | DI-03 — Viewer | Report loading, status/list/count projection, pair inspection and navigation. Browser acceptance covers the complete saved-file journey and existing view regressions. |
 | DI-04 — Assembled verification | Producer output opens through ordinary browser and packaged desktop file controls. Record platform, fixture hashes, coverage and reading-task results; resolve material failures before completion. |
 
-Assess all four constraints under the [new feature cookbook](../new-feature-cookbook.md).
+Assess all four constraints under the new feature cookbook.
 Behavior changes need Cucumber artifacts; interface changes need TypeSpec and
 generated-output/conformance checks. Dependency rules must keep the detector in
 external tooling and parsing independent of UI/platform effects. Observability

@@ -193,7 +193,7 @@ One valid path proves reachability. Only mark a check complete when the producer
 its inputs and supported access kinds. To prove absence of a path, follow every start and
 reachable edge in the rule's stated scope. An unresolved edge that could reach the target leaves
 the result unknown. A partial project scan can still cover a specific rule completely.
-[Current graph limits](../../packages/producer/src/record-graph.ts) ·
+Current graph limits (`record-graph.ts`, which ticket R1 of CR-006 removed) ·
 [Mode C design](../design/llm-led-architecture-analysis.md#three-analysis-modes)
 
 | What changed | Result to show |
@@ -298,7 +298,7 @@ validation and freezing. Start two disposable runs and inspect the saved keys an
 ### Stage 2. Review entry candidates
 
 Update the plan and analysis prompts in
-[step-2-cookbook.md](../design/app-a/step-2-cookbook.md). Candidates already carry roles and
+step-2-cookbook.md. Candidates already carry roles and
 evidence. Cite the specific Knip mode and receipt for each tool-dependent conclusion. Keep
 launch evidence separate and retain Stage 2's unassessed reachability status. `plan` and
 `save-review` take packets. `stage-2 finish` selects the result.
@@ -324,7 +324,7 @@ Open the selected packet through the normal finish path.
 
 ### Stage 3. Locate evidence for inspection
 
-Update the marked prompt in [step-3-cookbook.md](../design/app-a/step-3-cookbook.md). Save clues
+Update the marked prompt in step-3-cookbook.md. Save clues
 and inspection priorities in the selected entry analysis. Stage 4 verifies the operation and its
 handler. `stage-3 collect` writes the prompt, `stage-3 save-review` copies the packet, and
 `stage-3-finish` publishes the selected result.
@@ -364,8 +364,8 @@ reaches Stage 4 without an invented entry.
 
 ### Stage 4. Recover operations and check crossings
 
-Update [step-4-cookbook.md](../design/app-a/step-4-cookbook.md) **and** the
-[Stage 4 prompt generator](../../packages/producer/src/stage-4-review-prompt.ts).
+Update step-4-cookbook.md **and** the
+Stage 4 prompt generator.
 `stage-4-inspect collect` writes the actual prompt. Ask who reached which member, through which
 path, under which rule. Inspect candidates beyond the public entry list. Use whole-file owners
 here. For Stages 4 and 5, `stage-4-5-publish check <stage> <packet>` validates the external
@@ -422,11 +422,11 @@ path joined from incompatible contexts. Read the checked result from the proposa
 
 ### Stage 5. Check owners, duplicates and coverage
 
-Update the marked prompt in [step-5-cookbook.md](../design/app-a/step-5-cookbook.md). Recheck
+Update the marked prompt in step-5-cookbook.md. Recheck
 Stage 4 facts against the selected Stage 5 map, including any file split into symbols. Publish
 the final v6 review and a production-safe summary. Stages 3 and 5 build the actual prompt from
 the marked block in the frozen cookbook. Test that block with real attempt IDs.
-[Prompt expansion](../../packages/producer/src/attempt-files.ts)
+Prompt expansion
 
 #### Tickets
 
@@ -479,7 +479,7 @@ negative result.
 
 ### Stage 6. Verify and publish the fixed files
 
-Update the readiness prompt in [step-6-cookbook.md](../design/app-a/step-6-cookbook.md). It
+Update the readiness prompt in step-6-cookbook.md. It
 already checks the selected references and draft digests. For v6, require a readiness check in
 the existing checks list that cites the selected boundary review, map and applicable limits.
 Have the reviewer trace a production crossing and a non-production or unknown case when present.
@@ -621,10 +621,10 @@ Use the six stage sections in order. Each stage consumes its predecessor's saved
 Verify the prompts at their real entry points. Inspect the frozen Stage 1 and 2 cookbooks and
 supplied packets, the filled Stage 3–5 prompts, and the Stage 6 readiness packet. Keep the saved
 visible responses. Use the existing
-[Stage 3](../../packages/producer/test/interface/stage-3/commands.test.ts),
-[Stage 4](../../packages/producer/test/interface/stage-4/inspect.test.ts),
-[Stage 5](../../packages/producer/test/interface/stage-5/commands.test.ts), and
-[Stage 6](../../packages/producer/test/interface/stage-6/outputs.test.ts) checks.
+Stage 3,
+Stage 4,
+Stage 5, and
+Stage 6 checks.
 
 ### A3. Component and interface view
 

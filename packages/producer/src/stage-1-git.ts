@@ -16,9 +16,9 @@ export interface GitCall { args: string[]; env: Record<string, string> }
 export interface GitResult { status: number | null; stdout: Buffer; stderr: string; error: string | null }
 export type RunGit = (call: GitCall) => GitResult;
 // The snapshot files by their path relative to the target folder, and a reader of their saved content.
-export interface SnapshotFiles { snapshotRef: string; paths: string[]; read: (path: string) => Buffer }
+interface SnapshotFiles { snapshotRef: string; paths: string[]; read: (path: string) => Buffer }
 export interface GitIdentityInput { target: string; environment: NodeJS.ProcessEnv; snapshot: SnapshotFiles; exclusions: CaptureExclusions }
-export interface LocalChanges {
+interface LocalChanges {
   changed: string[]; notInCommit: string[]; notInSnapshot: string[]; outsideCaptureScope: string[]; submodules: string[];
 }
 interface GitGap { kind: string; subjectRefs: string[]; reason: string }

@@ -24,4 +24,6 @@ artifacts:
     - path: ../../cookbook/interfaces/baseline-system-entry-points.tsp
     - path: ../../cookbook/interfaces/baseline-decisions.tsp
     - path: ../../cookbook/interfaces/discovery-result.tsp
+    # The fixed findings record of a pass run (CR-006, ticket S1).
+    - path: ../../cookbook/interfaces/findings.tsp
     - path: ../../cookbook/interfaces/baseline.md

@@ -9,8 +9,8 @@ import { completedRun, type CompletedRunFixture, type DecisionEntry, type Decisi
   type FixtureComponent } from "../../packages/producer/test/support/completed-run.ts";
 import { folderState } from "../../packages/producer/test/support/producer-record.ts";
 
-// The scenarios record decisions about the published baseline of a run that Stage 6
-// completed, through the producer command line. A fictional model made the run's
+// The scenarios record decisions about the published baseline of a completed run of
+// the six stages, which the test support writes, through the producer command line. A fictional model made the run's
 // readiness review, so the run's LLM call record names that model. In the fixture,
 // the component http is named Billing.
 interface RecordedDecisions {
@@ -62,8 +62,8 @@ function billing(world: DecisionsWorld): FixtureComponent {
   return component;
 }
 
-async function savedBaseline(world: DecisionsWorld): Promise<FixtureBaseline> {
-  world.decisionsRun = await completedRun(runModel, nameBilling);
+function savedBaseline(world: DecisionsWorld): FixtureBaseline {
+  world.decisionsRun = completedRun(runModel, nameBilling);
   return parse(publishedBytes(world).toString("utf8")) as FixtureBaseline;
 }
 
@@ -105,13 +105,13 @@ After({ tags: "@producer" }, function (this: DecisionsWorld) {
   if (this.decisionsRun) rmSync(this.decisionsRun.root, { recursive: true, force: true });
 });
 
-Given("a saved baseline with proposed statements", { timeout: 60_000 }, async function (this: DecisionsWorld) {
-  const baseline = await savedBaseline(this);
+Given("a saved baseline with proposed statements", { timeout: 60_000 }, function (this: DecisionsWorld) {
+  const baseline = savedBaseline(this);
   assert.ok(baseline.components.every((component) => component.purpose.status === "proposed"));
 });
 
-Given("a saved baseline in which the Billing purpose is proposed", { timeout: 60_000 }, async function (this: DecisionsWorld) {
-  await savedBaseline(this);
+Given("a saved baseline in which the Billing purpose is proposed", { timeout: 60_000 }, function (this: DecisionsWorld) {
+  savedBaseline(this);
   const { purpose } = billing(this);
   assert.deepEqual([purpose.value, purpose.status], [billingPurpose, "proposed"]);
 });
@@ -127,16 +127,16 @@ Given("a decision file that corrects the Billing purpose", function (this: Decis
 });
 
 Given("a decision file whose decider is a model named in the run's LLM records", { timeout: 60_000 },
-  async function (this: DecisionsWorld) {
-    await savedBaseline(this);
+  function (this: DecisionsWorld) {
+    savedBaseline(this);
     // The check ignores letter case and white space at the start and end of the names.
     writeDecisions(this, [{ action: "accept", itemId: "cli", field: "purpose" }], `  ${runModel.toUpperCase()} `);
     this.refusalNames = runModel;
   });
 
 Given("a decision file whose correction names a value that the baseline does not have", { timeout: 60_000 },
-  async function (this: DecisionsWorld) {
-    await savedBaseline(this);
+  function (this: DecisionsWorld) {
+    savedBaseline(this);
     writeDecisions(this, [{ action: "correct", itemId: billing(this).id, field: "purpose", oldValue: "Bill the orders twice.",
       newValue: correctedPurpose }]);
   });

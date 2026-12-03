@@ -4,9 +4,9 @@ import { lstatSync, readdirSync, readFileSync, realpathSync, writeSync } from 'n
 import { join } from 'node:path';
 
 // The record of the producer code that started a run. Stage 1 start saves it,
-// and every later stage action compares the code in the tool checkout with it.
-// So a run uses one version of the producer code from start to end, and stage
-// actions can run the code in the checkout instead of copies in the run folder.
+// and each later Stage 1 action and each pass action compares the code in the tool
+// checkout with it. So a run uses one version of the producer code from start to end,
+// and the actions can run the code in the checkout instead of copies in the run folder.
 export interface ProducerReceipt {
   formatVersion: 1;
   package: string;
@@ -111,7 +111,7 @@ export function checkProducerCode(work: string, toolsRoot: string): void {
       'Continue the run with that producer version, or start a new run.');
 }
 
-// The form of checkProducerCode for a stage helper, before the action reads or
+// The form of checkProducerCode for a helper, before the action reads or
 // writes the run: a refusal prints its reason and ends the process with exit
 // code 1. The direct write keeps the reason when the process ends at once.
 export function refuseChangedProducerCode(work: string, toolsRoot: string): void {

@@ -2,7 +2,7 @@
 
 import type * as ChoomBaselineModel from "./records";
 
-export type * from "./records";
+export type * from "./findings";
 
 export type Baseline = ChoomBaselineModel.BaselineV1 | ChoomBaselineModel.BaselineV2 | ChoomBaselineModel.BaselineV3 | ChoomBaselineModel.BaselineV4 | ChoomBaselineModel.BaselineV5 | BaselineV6;
 

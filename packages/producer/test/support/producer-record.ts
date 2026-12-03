@@ -3,7 +3,7 @@ import { appendFileSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Helpers for tests of the producer code record that Stage 1 start saves and
-// of the check that every later stage action makes.
+// of the check that each later Stage 1 action and each pass action makes.
 const sha256 = (bytes: Buffer): string => createHash("sha256").update(bytes).digest("hex");
 
 export const missingRecordMessage =

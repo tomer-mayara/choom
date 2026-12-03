@@ -4,7 +4,7 @@ const text = value => typeof value === 'string' && value.trim().length > 0;
 const endpointKey = endpoint => JSON.stringify([endpoint.interfaceId, endpoint.entryId ?? null]);
 const verdicts = new Set(['needs-review', 'potential-redundancy', 'justified-distinction', 'insufficient-evidence']);
 
-export function findingIdentity(endpoints) {
+function findingIdentity(endpoints) {
   assert(Array.isArray(endpoints) && endpoints.length === 2, 'A finding needs two endpoints.');
   const [left, right] = endpoints;
   if (left.interfaceId !== right.interfaceId) return ['interface-pair', ...[left.interfaceId, right.interfaceId].sort()];

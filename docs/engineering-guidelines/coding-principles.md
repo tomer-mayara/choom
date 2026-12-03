@@ -76,4 +76,4 @@ For a refactor of untested code, first capture its current behavior in a passing
 
 Place TypeScript tests beside the code they exercise as `*.test.ts`. Run
 `bun run test`, `bun run lint`, and the checks named in the plan on the combined
-change. See the [repository checks](../../README.md#run-the-checks).
+change. See the [repository checks](../../README.md#development-commands).

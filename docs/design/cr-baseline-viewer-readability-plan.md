@@ -502,7 +502,7 @@ child containment checks. Runtime
 movement applies the same containment rules to its own view geometry.
 
 Assess all four constraint categories in the
-[feature cookbook](../new-feature-cookbook.md). Update Cucumber features, relevant
+feature cookbook. Update Cucumber features, relevant
 manifest links, and workspace boundary notes. Do not change the baseline
 TypeSpec schema for UI-only state. If implementation changes a Choom-owned data
 or operation boundary, update its TypeSpec source and generated outputs in the
@@ -531,9 +531,9 @@ same ticket. Record unchanged architecture/OpenSLO constraints as unchanged.
    earlier acceptance, and the required checks below. Record actual red/green
    assertions, commands, results, and limits. Build output is not behavior evidence.
 
-Use the [test definitions](../coding-principles.md#test-types), the DRY3 rule in
-the [coding principles](../coding-principles.md), and the
-[Gherkin guide](../gherkin-guide.md). Here, **native unit** means calculations
+Use the test definitions, the DRY3 rule in
+the coding principles, and the
+Gherkin guide. Here, **native unit** means calculations
 within the root workspace; **DOM unit** means its React behavior. Use interface
 tests for public contracts and integration tests for real interactions between
 Choom workspaces. Test layout, focus, and input outcomes in the browser too.

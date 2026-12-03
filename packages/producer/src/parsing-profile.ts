@@ -1,7 +1,7 @@
 // The named Choom parsing profile for a snapshot without project settings. When
 // the snapshot has no tsconfig*.json or jsconfig*.json file and the operator names
 // no extra compiler settings, the Stage 1 settings record names this profile with
-// its options and assumptions, and later stages parse the source with its options.
+// its options and assumptions, and the later actions parse the source with its options.
 // A changed option or assumption needs a new profile version and ID.
 export interface ParsingProfile {
   // The profile name with its version.
@@ -9,7 +9,7 @@ export interface ParsingProfile {
   // The options as a tsconfig.json writes them.
   readonly declared: { readonly compilerOptions: Readonly<Record<string, boolean | string>> };
   // The same options as the TypeScript API parses them: the enum values of the
-  // pinned TypeScript 6.0.2. Stage 4 and ts-morph take this form.
+  // pinned TypeScript 6.0.2. ts-morph takes this form.
   readonly compilerOptions: Readonly<Record<string, boolean | number>>;
   // What the profile assumes about the project, in plain text.
   readonly assumptions: readonly string[];
