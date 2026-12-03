@@ -6,12 +6,13 @@ import contracts from "../../../../cookbook/interfaces/generated/contracts.schem
 import { ComponentPrompt, type ComponentPromptFacts } from "../../src/components-prompt.ts";
 import { PromptParts } from "../support/component-prompt-parts.ts";
 
-// The prompt of the component pass (CR-006, tickets C2, C3, C6, C7, C8 and C9): the
+// The prompt of the component pass (CR-006, tickets C2, C3, C6, C7, C8, C9 and C10): the
 // required parts of its text and its limit of 8 KiB, also in an attempt that hides files.
 // Ticket D2 (after evaluation E3) adds the rule of a search for the name of a table or a
 // column, and the rule of the rows that a file writes through another file. Text at other
-// places is shorter, so that the prompt stays at most 8 KiB. The tests do not keep a copy
-// of the full text.
+// places is shorter, so that the prompt stays at most 8 KiB. Ticket C10 adds the rule of a
+// format to step 2 of the method and the finest division to step 4, and makes two other
+// places shorter. The tests do not keep a copy of the full text.
 const facts: ComponentPromptFacts = { runRef: "run-check", snapshotRef: "snapshot-check", attemptId: "components-001", files: 9,
   skipped: 2, scopeFiles: 11, noteFiles: 7, hiddenFiles: 0 };
 const limit = 8 * 1024;
@@ -44,15 +45,28 @@ describe("the component prompt", () => {
       "1. Read each production source file, or record why you did not.",
       "2. Group the files by the decision that they share.",
       "3. Give each file one owner, or an unknown owner with the reason.",
-      "4. Test each component for a second behavior.",
+      "4. When the notes show two behaviors with different reasons to change, such as different state, external systems or " +
+        "policies, give each its own component.",
     ]);
   });
 
-  // Ticket D2 made the fourth step shorter. The rules of the packet say that each part of a split candidate names its files.
-  test("gives the reasons to change of two behaviors in the fourth method step, and no redesign", () => {
-    expect(parts().methodSteps()[3]).toBe("4. Test each component for a second behavior. Mark a split candidate when the notes show " +
-      "two behaviors with different reasons to change, such as different state, external systems or policies. Do not propose " +
-      "a redesign.");
+  // Ticket C10 (finding F19 of evaluation E1): a file that only writes, checks or reads a format through the code of the format
+  // is not in the component of the format.
+  test("puts a format in the second method step with the files that define or repeat its rule, and not with its callers", () => {
+    expect(parts().methodSteps()[1]).toBe("2. Group the files by the decision that they share. Put two files in one component when " +
+      "a change to one hidden decision must change both. The component of a format holds the files that define or repeat its " +
+      "rule, and not the files that only call its code. Give each component a purpose (one behavior) and a grouping reason (the " +
+      "decision that it hides).");
+  });
+
+  // Ticket C10 (open question 6): the finest division that the notes support. Step 2 keeps the files of one hidden decision in
+  // one component, so only two behaviors that share such a decision get a split candidate. The test of a second behavior
+  // stays. Ticket D2 made the step shorter: the rules of the packet say that each part of a split candidate names its files.
+  test("gives two behaviors with different reasons to change two components, and a split candidate only for a shared hidden " +
+    "decision", () => {
+    expect(parts().methodSteps()[3]).toBe("4. When the notes show two behaviors with different reasons to change, such as " +
+      "different state, external systems or policies, give each its own component. Mark a split candidate instead when the " +
+      "two share a hidden decision. Do not propose a redesign.");
   });
 
   test("names the evidence that the pass cannot use, and what is not a grouping reason", () => {
@@ -60,6 +74,16 @@ describe("the component prompt", () => {
     expect(evidence).toContain("You cannot use this evidence: an import graph, a reference list, a call graph or the output of " +
       "another analyzer. Do not request them and do not make them.");
     expect(evidence).toContain("A folder name, a file name or an import alone is not a grouping reason.");
+  });
+
+  // Ticket C10 removed the sentence on the read records of the notes, the components and the parts, so that the prompt stays at
+  // most 8 KiB. The contract of the packet requires these read records, the check refuses a packet without them, and the
+  // example shows them.
+  test("ends the part Evidence with the rule of a component declaration, and does not say to cite a read record there", () => {
+    const evidence = parts().part("Evidence");
+    expect(evidence).not.toContain("Cite a read record");
+    expect(evidence).toEndWith("A component declaration in the target is a claim. Compare it with the code and record if you " +
+      "kept it.");
   });
 
   test("names the attempt folder by its path in the run, and the numbers of files of the outline and of the scope list", () => {
@@ -264,9 +288,10 @@ describe("the component prompt of an attempt that hides files", () => {
   const hiddenPart = "Hidden files in this attempt: 3. They are not in the outline or\nthe scope list. A read of a hidden file is " +
     "refused, and a search does not see\none. A hidden file can be a component declaration of the target, or a document\nthat " +
     "repeats one. Do not look for a hidden file, and do not get its content in\nanother way.\n";
-  // The end of the list of the records, and the start of the sentence before the command lines.
+  // The end of the list of the records, and the first line of the paragraph before the command lines. Ticket C10 made its first
+  // sentence shorter.
   const records = "- `search-NNN.json` is one text search of the snapshot. A match is a line of\n  text. It is not a use.\n\n";
-  const commands = "These commands save the read records and the search records, and check the\n";
+  const commands = "These commands save the records and check the packet. Run them with the\n";
 
   test("gives the number of hidden files in one paragraph between the list of the records and the command lines", () => {
     expect(prompt()).toContain(records + commands);

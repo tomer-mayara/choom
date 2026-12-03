@@ -15,8 +15,9 @@ The run answers three questions, in this order:
 
 1. **Which components does the code have?** Workers read the code and group the
    files by what they do. They do not use a call graph or a dependency graph,
-   because the real boundaries can be bad. A worker can mark a component that
-   does more than one thing as a split candidate.
+   because the real boundaries can be bad. Two behaviors with different reasons
+   to change are two components. When they share a hidden decision, they stay
+   one component, and a worker marks it as a split candidate.
 2. **What is the public interface of each component?** Workers give each member
    of a component the class `public`, `internal` or `unknown`. The public
    members are the complete proposed interface of the component.
@@ -142,7 +143,7 @@ cookbook has the complete review. These are the main steps:
   - Select three components. Read two files of each. Compare the files with the
     purpose and the grouping reason.
   - Read one file of each unknown owner.
-  - Read the parts of each split candidate.
+  - Read the parts of each split candidate. They must share a hidden decision.
 - **Interfaces.** Read the declarations of some public and some internal
   members. Compare each class and its reason with the code.
 - **Comparison.** Read the code of some leak groups. Compare it with the result

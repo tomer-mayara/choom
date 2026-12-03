@@ -29,6 +29,8 @@ import type { StageOneRun } from "../../packages/producer/test/support/stage-1-r
 // the prompt on the limits and on the state of a file. Ticket I5 reads the lines that a
 // search prints: the ID of the record and each match of the record. Ticket D2 reads the
 // rule of the rows that a file writes through another file in the rule of the state.
+// Ticket C10 reads the rule of a format in the second method step, and the finest
+// division in the fourth.
 interface ComponentPassWorld extends World {
   componentScratch?: string;
   componentRun?: StageOneRun;
@@ -64,8 +66,13 @@ const ordersPath = "src/orders/orders.ts";
 // The modules that the file imports, the names that it imports, and the names that it calls or makes.
 const usageNames = ["billing", "reporting", "createInvoice", "formatLine", "InvoiceStore", "loadStore", "renderPdf"];
 // The words of each method step of the prompt. The steps ask for a note for each file,
-// the groups, the owner of each file and the test for a split candidate.
+// the groups, the owner of each file and the division of two behaviors.
 const methodStepWords = ["Write a note for each file", "Group the files", "Give each file one owner", "Mark a split candidate"];
+// The finest division of the fourth method step (ticket C10): two behaviors with different reasons to change get two
+// components, and a split candidate marks only two behaviors that share a hidden decision.
+const finestDivision = ["give each its own component", "Mark a split candidate instead when the two share a hidden decision"];
+// The rule of a format in the second method step (ticket C10).
+const formatRule = "The component of a format holds the files that define or repeat its rule, and not the files that only call its code.";
 const deniedEvidence = "You cannot use this evidence: an import graph, a reference list, a call graph or the output of another analyzer.";
 // The rules of the packet part of the prompt on the limits of a text and on the state of a file (tickets C8 and C9). Ticket D2
 // adds the rows that a file writes through another file: they are the state of the component that defines their table.
@@ -120,6 +127,10 @@ const numberedLines = (source: string, first: number, last: number): string =>
 // The bytes of the prompt that components collect saved in the attempt.
 const savedPrompt = (world: ComponentPassWorld): Buffer =>
   readFileSync(join(componentRun(world).work, "evidence", attemptId, "review-prompt.md"));
+
+// The method step with the number in the saved prompt, with its lines joined, or an empty text when the prompt has no such step.
+const methodStep = (world: ComponentPassWorld, number: number): string =>
+  new PromptParts(savedPrompt(world).toString("utf8")).methodSteps()[number - 1] ?? "";
 
 // The entry of a file in the scope list that components collect saved in the attempt.
 function scopeEntry(world: ComponentPassWorld, path: string): ComponentScope["files"][number] {
@@ -201,6 +212,18 @@ Then("the attempt has a prompt that defines a component, gives the four method s
     for (const [index, words] of methodStepWords.entries())
       assert.ok(steps[index]?.includes(words), `Method step ${index + 1} does not say "${words}": ${steps[index]}`);
     assert.ok(parts.part("Evidence").includes(deniedEvidence), `The evidence part does not say: ${deniedEvidence}`);
+  });
+
+Then("the method gives each behavior its own component, and a split candidate only to two behaviors that share a hidden decision",
+  function (this: ComponentPassWorld) {
+    const step = methodStep(this, 4);
+    for (const words of finestDivision) assert.ok(step.includes(words), `Method step 4 does not say "${words}": ${step}`);
+  });
+
+Then("the method puts a format with the files that define or repeat its rule, and not with the files that only call its code",
+  function (this: ComponentPassWorld) {
+    const step = methodStep(this, 2);
+    assert.ok(step.includes(formatRule), `Method step 2 does not say "${formatRule}": ${step}`);
   });
 
 Then("the prompt gives the limits of a note text and says what the state of a file is", function (this: ComponentPassWorld) {

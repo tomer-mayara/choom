@@ -2,7 +2,7 @@
 
 **Status:** Approved. On 2026-11-22 the owner chose the four decisions in
 [Decisions](#decisions) and approved this plan. Tickets W1, W2, C1, C1b, C2, C3,
-C4, C5, C6, C7, C8, C9, I1 to I6, G1, G2, G3, G5, G6, L1 to L7, S1 to S5, D1,
+C4, C5, C6, C7, C8, C9, C10, I1 to I6, G1, G2, G3, G5, G6, L1 to L7, S1 to S5, D1,
 D2 and R1 are done, and evaluation E3 is complete. The six passes of the workflow are thus complete: a run goes from
 Stage 1 to the fixed baseline, the fixed discovery result, the fixed
 findings record and the report. The current viewer shows each leak group and
@@ -11,8 +11,10 @@ workflow is the default, and [start-here.md](../design/app-a/start-here.md)
 is its guide. Ticket D2 corrected the gaps that evaluation E3 found. Ticket R1
 retired the six stages, so the pass workflow is the only workflow. Since
 ticket S5, the question of a leak group shows on the caller component too.
-Open questions 1, 2, 10, 11, 13, 14 and 15 have answers, and question 9 has a
-part of an answer. The other
+Since ticket C10, the component pass makes the finest division that the notes
+support.
+Open questions 1, 2, 6, 10, 11, 13, 14 and 15 have answers, and question 9 has
+a part of an answer. The other
 [open questions](#open-questions-for-the-owner) stay open. The manager added
 ticket G5 on 2026-11-24 after the measurement of ticket G3, and the owner chose
 it on the same day. Evaluation E1 ran on TraceRelic and on Choom on 2026-11-24
@@ -978,6 +980,129 @@ These parts are open:
   hide list did not have the README, the built-in example baseline and the
   test fixtures, which repeat the declarations
   ([finding F9](CR-006-evaluation-E1-choom.md#findings-for-the-prompt-and-the-tools)).
+
+##### C10 The component pass makes the finest division
+
+The owner chose this ticket on 2026-12-02 with the answer to
+[open question 6](#open-questions-for-the-owner). The evidence:
+
+- Two runs of evaluation E2 on the same notes made 37 and 31 components. The
+  level of a component gave 83 of the 130 pairs of files that differ.
+- When each part of a split candidate counts as a group, 64 of the 65 groups
+  of one run are inside one component of the other run.
+- On bitcoin-metric (evaluation E3), the run missed 17 expected leaks. For 10
+  of them, one wide component of a feature holds the two files.
+- The rule of step 2 puts each writer, checker and reader of a format in one
+  component (finding F19 of E1).
+
+The owner decided two rules:
+
+- **The finest division.** Two behaviors with different reasons to change get
+  two components. A split candidate marks a component whose two behaviors
+  cannot be divided.
+- **The owner of a format and its copies.** The component of a format holds
+  the files that define its rule and the files that repeat it. A file that
+  only writes, checks or reads the format through that code is not in it.
+
+```gherkin
+Feature: Read a code base without usage data
+  Scenario: The component prompt says what a component is
+    Given a pass run with a component pass attempt
+    When the operator runs components collect
+    Then the attempt has a prompt that defines a component, gives the four method steps and lists the evidence that the pass cannot use
+    And the method gives each behavior its own component, and a split candidate only to two behaviors that share a hidden decision
+    And the method puts a format with the files that define or repeat its rule, and not with the files that only call its code
+    And the prompt gives the limits of a note text and says what the state of a file is
+    And the prompt is at most 8 KiB
+```
+
+**First red** — Step 4 of the method marks a split candidate for each second
+behavior, and step 2 has no rule for a format.
+
+**TDD** — Unit-test the text of steps 2 and 4, the first sentence of each
+step, and the limit of 8 KiB with the longest IDs and with hidden files. Then
+run the scenario.
+
+**Rules.** The manager wrote the text. Steps 2 and 4 of the method become:
+
+```text
+2. Group the files by the decision that they share. Put two files in one
+   component when a change to one hidden decision must change both. The
+   component of a format holds the files that define or repeat its rule, and
+   not the files that only call its code. Give each component a purpose (one
+   behavior) and a grouping reason (the decision that it hides).
+4. When the notes show two behaviors with different reasons to change, such
+   as different state, external systems or policies, give each its own
+   component. Mark a split candidate instead when the two share a hidden
+   decision. Do not propose a redesign.
+```
+
+Two places get shorter, so that the prompt stays at most 8 KiB:
+
+- The part "Evidence" loses the sentence "Cite a read record for each note of
+  a file that you read, for each component and for each part of a split
+  candidate." The contract of the packet requires these read records, the
+  check refuses a packet without them, and the example shows them.
+- The first sentence before the command lines becomes "These commands save
+  the records and check the packet."
+
+With the longest IDs of the unit test and with hidden files, the prompt has
+8,172 bytes, 20 bytes below the limit. Before the ticket, it had 8,164 bytes.
+
+The four decisions:
+
+- **Behavior.** The scenario "The component prompt says what a component is"
+  gets two steps. No new scenario.
+- **Signals.** No change.
+- **Dependency rule.** No change.
+- **Interface.** No record changes. The text of the prompt changes, and the
+  [components cookbook](../design/app-a/components-cookbook.md) gives the two
+  rules.
+
+The manager made these decisions. The owner can change each of them.
+
+- **A split candidate is for a shared hidden decision.** Step 2 keeps the
+  files of one hidden decision in one component. So two behaviors that share
+  such a decision cannot be divided without a redesign: they get a split
+  candidate.
+- **A split candidate cannot divide one file.** The answer of the owner gave
+  one file with two behaviors as an example. But a part of a split candidate
+  names files (finding F26 of E2). So the rule of the packet stays: a file
+  with parts of two components gets an unknown owner, and the reason names
+  the two components.
+- **The test of a second behavior does not change**: different reasons to
+  change, such as different state, external systems or policies.
+- **A copy of the rule of a format can be in another package.** It then
+  joins a component across packages. Open question 8 stays open, and this
+  rule gives it one more case.
+- **The interface prompt does not change.** Its rule "A split candidate does
+  not change a class" stays (finding F31 of E4).
+- **The prompts of the interface pass and of the leak review keep their
+  command text.** This ticket changes only the component pass.
+- **The seeded repository keeps its split candidate Reporting.** It is a
+  reviewed packet that tests the form. With the rule of this ticket, a worker
+  makes two components of it: the PDF format and the mail service are not one
+  hidden decision.
+
+The manager proposes an evaluation after this ticket: a grouping worker runs
+two times on the saved notes of evaluation E2, and the manager compares the
+level of the two runs with the 37 and 31 components of E2.
+
+**Outcome (2026-12-02).** Steps 2 and 4 of the prompt have the two rules of
+the owner. In the review, the manager changed one phrase of step 4 to "Mark a
+split candidate instead when the two share a hidden decision". The word
+"instead" says that two such behaviors stay one component. The text of the
+rules above has this phrase. With the longest IDs of the unit test and with
+hidden files, the prompt has 8,172 bytes. No run has used the new prompt yet:
+the proposed evaluation measures its effect on the level.
+
+`bun run check` ran on the code of ticket C10. Lint, 2,292 unit tests, 299 DOM
+tests, 119 integration tests, 160 scenarios with 1,616 steps, the cookbook
+check, the contracts and the type check passed. Of the 1,080 interface tests,
+1,079 passed. One test of the Stage 1 settings stopped at its limit of 5
+seconds, while other work on the machine raised the load average from 5 to
+50. Its file then passed alone: 5 tests. The checks of the dependencies, the
+unused code and the duplicates (0 clones) passed too.
 
 ### I. Interface pass
 
@@ -4688,6 +4813,11 @@ F52, F53 and F55, in open question 14). One is a limit for the report
    data feed, and the independent reviewer cut by layer. Six expected leaks of
    the reviewer are uses inside one component of the run
    ([finding F61](CR-006-evaluation-E3-bitcoin-metric.md#findings)).
+   Decided on 2026-12-02 with ticket C10: the finest division that the notes
+   support, so two behaviors with different reasons to change get two
+   components. A split candidate marks only two behaviors that cannot be
+   divided. The component of a format holds the files that define or repeat
+   its rule, and not the files that only call its code.
 7. **The grouping of a large repository (E1 on Choom, finding F21).** The
    reading divides among workers, but one worker makes the components from all
    notes. On Choom that worker used 450,000 to 530,000 tokens for 173 notes.

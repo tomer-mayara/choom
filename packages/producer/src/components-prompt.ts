@@ -1,8 +1,8 @@
 import { assert } from './record-checks.ts';
 
-// The prompt of the worker of the component pass (CR-006, tickets C2, C3, C6, C7, C8 and
-// C9). components collect saves it as review-prompt.md in the attempt. The manager wrote
-// the text of tickets C7 and C8 after evaluation E1, and the text of ticket C9 after
+// The prompt of the worker of the component pass (CR-006, tickets C2, C3, C6, C7, C8, C9
+// and C10). components collect saves it as review-prompt.md in the attempt. The manager
+// wrote the text of tickets C7 and C8 after evaluation E1, and the text of ticket C9 after
 // evaluation E2. The text is a template with eight placeholders. The placeholders are the
 // run ID, the snapshot ID, the attempt ID, the numbers of files that the outline read and
 // skipped, the numbers of files of the scope list and of the files that need a note, and a
@@ -15,9 +15,12 @@ import { assert } from './record-checks.ts';
 // fourth method step, the outline and its skipped list, the reason of the rule of a read,
 // the first sentence of the packet part, the state rule, the owner of a test file, the
 // declarations, and a text of the example. The fourth method step no longer says to name
-// the parts and their files, because the rules of the packet say it. This module reads and
-// writes no file. It reads no environment variable and no clock. Thus the same facts give
-// the same text. docs/design/app-a/pass-records.md gives the parts and the limit.
+// the parts and their files, because the rules of the packet say it. Ticket C10 changes
+// steps 2 and 4 of the method: the rule of a format, and the finest division. To keep the
+// prompt at most 8 KiB, it makes two places shorter: the part Evidence and the first
+// sentence before the command lines. This module reads and writes no file. It reads no
+// environment variable and no clock. Thus the same facts give the same text.
+// docs/design/app-a/pass-records.md gives the parts and the limit.
 
 // The facts of one attempt that the prompt names.
 export interface ComponentPromptFacts {
@@ -66,13 +69,15 @@ part of a file. It does not have to be a folder, a package or a class.
    - which state it owns;
    - the domain words that it uses.
 2. Group the files by the decision that they share. Put two files in one
-   component when a change to one hidden decision must change both. Give each
-   component a purpose (one behavior) and a grouping reason (the decision that
-   it hides).
+   component when a change to one hidden decision must change both. The
+   component of a format holds the files that define or repeat its rule, and
+   not the files that only call its code. Give each component a purpose (one
+   behavior) and a grouping reason (the decision that it hides).
 3. Give each file one owner, or an unknown owner with the reason.
-4. Test each component for a second behavior. Mark a split candidate when the
-   notes show two behaviors with different reasons to change, such as
-   different state, external systems or policies. Do not propose a redesign.
+4. When the notes show two behaviors with different reasons to change, such
+   as different state, external systems or policies, give each its own
+   component. Mark a split candidate instead when the two share a hidden
+   decision. Do not propose a redesign.
 
 ## Evidence
 
@@ -86,9 +91,6 @@ A folder name, a file name or an import alone is not a grouping reason.
 
 A component declaration in the target is a claim. Compare it with the code and
 record if you kept it.
-
-Cite a read record for each note of a file that you read, for each component
-and for each part of a split candidate.
 
 ## Records and commands
 
@@ -108,10 +110,9 @@ The records of this attempt are in the folder \`evidence/{attemptId}\` of the ru
 - \`search-NNN.json\` is one text search of the snapshot. A match is a line of
   text. It is not a use.
 {hidden}
-These commands save the read records and the search records, and check the
-packet. Run them with the \`CHOOM_TOOLS\`, \`CHOOM_WORK\` and \`CHOOM_ATTEMPT_ID\`
-settings of this attempt. A record path in their output is a path in the run
-folder \`CHOOM_WORK\`:
+These commands save the records and check the packet. Run them with the
+\`CHOOM_TOOLS\`, \`CHOOM_WORK\` and \`CHOOM_ATTEMPT_ID\` settings of this attempt.
+A record path in their output is a path in the run folder \`CHOOM_WORK\`:
 
 \`\`\`sh
 node "$CHOOM_TOOLS/packages/producer/src/cli.ts" components read PATH [FIRST LAST]

@@ -228,8 +228,8 @@ The prompt has these parts, in this order:
 | --- | --- |
 | Heading | The run ID, the snapshot ID and the attempt ID, and the task in one sentence. |
 | What a component is | The definition of a component. |
-| Method | Four steps: a note for each file, the groups, the owner of each file, and the test for a split candidate. |
-| Evidence | The evidence that the pass can use. The evidence that the pass cannot use: an import graph, a reference list, a call graph and the output of another analyzer. What is not a grouping reason. A component declaration of the target is a claim. The note of a file that the worker read, a component and a part of a split candidate each cite a read record. |
+| Method | Four steps: a note for each file, the groups, the owner of each file, and the division of two behaviors. Step 2 puts a format with the files that define or repeat its rule, and not with the files that only call its code. Step 4 gives each of two behaviors with different reasons to change its own component, or one component with a split candidate when the two share a hidden decision (ticket C10). |
+| Evidence | The evidence that the pass can use. The evidence that the pass cannot use: an import graph, a reference list, a call graph and the output of another analyzer. What is not a grouping reason. A component declaration of the target is a claim. This part does not say to cite read records (ticket C10). The rules and the example of the part Packet show them, and the check refuses a packet without them. |
 | Records and commands | The attempt folder, the outline with the number of its files and of the files that it did not read, the scope list with the number of its files and of the files that need a note, the read records with what the read command prints, the search records, the three command lines, and the folder of the record paths that the commands print. In an attempt that hides files, one paragraph between the search records and the command lines gives the number of [hidden files](#hidden-paths). |
 | Rules | How the worker reads and searches, and what the worker does not run or use. A search for the name of a table or a column is permitted: the worker cites it for the file that defines the table, and the other files of its result are not a reason to group files (ticket D2). |
 | Packet | One example of the [component packet](#component-packet), and its rules: the option of the check that prints each problem, the quotes of a text with the form of a backslash and of a double quote in them, the limits of a text and of a component ID, what the state of a file is and what it is not, the owner of a test file and of a shared file, and the parts of a split candidate. The state of a file does not have the rows that it writes through another file: those rows are the state of the component that defines the table (ticket D2). |
@@ -528,7 +528,7 @@ link.
 | `fileNotes` | The notes of the files. A file has one note at most. |
 | `components` | The components. |
 | `unknownOwners` | Optional. The files that have no owner, each group with its `paths` and its `reason`. |
-| `splitCandidates` | Optional. The components that do more than one thing. |
+| `splitCandidates` | Optional. The components that do more than one thing: two behaviors that share a hidden decision, so they stay one component. Two behaviors that share none are two components (ticket C10). |
 | `declarations` | Optional. The component declarations that the worker found in the target. |
 
 A note has one of two forms:
@@ -796,6 +796,10 @@ This example is the split candidate of the seeded repository of the tests in
   ]
 }
 ```
+
+The seeded packet keeps this split candidate to test the form of the record.
+With the rule of ticket C10, a worker makes two components of it. The PDF format
+and the mail service are not one hidden decision.
 
 ### The run manifest of a pass run
 

@@ -28,16 +28,18 @@ comparison proves nothing when the model comes from the graph.
 A component is a unit of code that owns one behavior and the implementation
 decisions behind it. It can own state. In this version a component owns whole
 files. A file with parts of two components gets an unknown owner, and the
-reason names the two components. A component that does more than one thing gets
-a split candidate mark with two or more parts. The mark is not a redesign
-proposal, and the component stays one component (decision O2).
+reason names the two components. Two behaviors with different reasons to change
+are two components, unless they share a hidden decision. Then they stay one
+component with a split candidate mark of two or more parts (ticket C10). The
+mark is not a redesign proposal, and the component stays one component
+(decision O2).
 
 | The tool | The workers |
 | --- | --- |
 | `collect` saves the outline: the declarations, exports and members of each JavaScript and TypeScript file. It lists no import, no caller and no reference. | Read each production source file with `components read`, or record why not. Write a note: what the file does, the decisions that it hides, its state and its domain words. |
-| `collect` saves the scope list: each JavaScript and TypeScript file with its Stage 1 roles. A production source file has `noteRequired: true`. | Group the files by the decision that they share. Give each component a purpose (one behavior) and a grouping reason (the decision that it hides). |
+| `collect` saves the scope list: each JavaScript and TypeScript file with its Stage 1 roles. A production source file has `noteRequired: true`. | Group the files by the decision that they share. The component of a format holds the files that define or repeat its rule, and not the files that only call its code. Give each component a purpose (one behavior) and a grouping reason (the decision that it hides). |
 | `collect` saves the prompt of the workers, at most 8 KiB. | Give each file of the scope list one owner, or an unknown owner with a reason. |
-| `read` and `search` save each source range and each text search as a record of the attempt. | Test each component for a second behavior. Mark a split candidate with its parts, their files and a reason. |
+| `read` and `search` save each source range and each text search as a record of the attempt. | When the notes show two behaviors with different reasons to change, give each its own component. Mark a split candidate instead when the two share a hidden decision. Give its parts, their files and a reason. |
 | `check` checks the packet. `finish` publishes it as the component model. | Write the packet, run `check` and correct each problem. |
 
 These rules make the result useful. The
@@ -66,12 +68,13 @@ of CR-006 give their reasons.
   one published component pass. `interfaces finish` later freezes the component
   model with the interfaces (decision M3).
 
-Some rules are still
+Two runs on Choom made 37 and 31 components, mostly a difference of level. The
+owner decided the level with ticket C10 (question 6): the finest division that
+the notes support. Some rules are still
 [open questions](../../change-requests/CR-006-component-passes-and-leak-findings.md#open-questions-for-the-owner)
-for the owner. Two runs on Choom made 37 and 31 components, mostly a difference
-of level (question 6). The owner of a helper file that many components use is
-open (question 9). One grouping worker reads all notes, so a target of two times
-the size of Choom needs another method (question 7).
+for the owner. The owner of a helper file that many components use is open
+(question 9). One grouping worker reads all notes, so a target of two times the
+size of Choom needs another method (question 7).
 
 ## Inputs and result
 
@@ -232,8 +235,9 @@ million tokens, about 76 tokens for each line of source. The grouping worker too
 
 Review the complete packet before `finish`, because `finish` publishes it.
 [Review before finish](start-here.md#review-before-finish) gives the general
-rules. Steps 7 to 9 are the steps of ticket D1. The other steps come from the
-evaluations and from the independence rules.
+rules. Steps 7 to 9 are the steps of ticket D1, and step 10 is the step of
+ticket C10. The other steps come from the evaluations and from the independence
+rules.
 
 1. Run `components check` on the packet of the review folder. It must print no problem.
 2. Read the last message of each worker. Note each doubt and each file that it opened in another way.
@@ -243,8 +247,9 @@ evaluations and from the independence rules.
 6. Compare some statements of the notes and the reports with the code. E2 compared eleven.
 7. Select three components. Read two files of each. Compare the files with the purpose and the grouping reason.
 8. Read one file of each unknown owner.
-9. Read the parts of each split candidate.
-10. In a run with hidden declarations, check that `declarations` is empty and that no worker looked for a hidden file.
+9. Read the parts of each split candidate. Check that they share a hidden decision. Two parts that share none are two components.
+10. For each component of a format, check that its files define or repeat the rule of the format. A file that only calls the code of the format is not in the component.
+11. In a run with hidden declarations, check that `declarations` is empty and that no worker looked for a hidden file.
 
 In E1 and E2, the manager changed nothing in a packet. Give each problem back to
 the worker who wrote that part, and then review the new packet. In E1, one

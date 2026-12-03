@@ -16,6 +16,8 @@ Feature: Read a code base without usage data
     Given a pass run with a component pass attempt
     When the operator runs components collect
     Then the attempt has a prompt that defines a component, gives the four method steps and lists the evidence that the pass cannot use
+    And the method gives each behavior its own component, and a split candidate only to two behaviors that share a hidden decision
+    And the method puts a format with the files that define or repeat its rule, and not with the files that only call its code
     And the prompt gives the limits of a note text and says what the state of a file is
     And the prompt is at most 8 KiB
 
